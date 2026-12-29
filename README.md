@@ -1,0 +1,58 @@
+# MeinStack
+
+Your own AWS workstation for coding agents. It runs [T3 Code](https://t3.codes) with Claude and Codex, you reach it over Tailscale, and it turns itself off when nothing is running.
+
+**Not ready to share yet:** it has not been through a full install on a real AWS account.
+
+## Set it up
+
+You need Node 20 or newer, an AWS account with an administrator login, and a Tailscale account.
+
+```bash
+npx github:seamoss/meinstack-installer
+```
+
+A setup page opens in your browser. It asks for AWS, Tailscale, your agents' keys (optional) and a size, then you hold the button to launch. At the end you get a link that opens T3.
+
+If it stops halfway, press **Try again**, or run it again: it carries on from where it was.
+
+## After that
+
+| Command | What it does |
+|---|---|
+| `meinstack status` | Is it on? |
+| `meinstack start` | Turn it on |
+| `meinstack stop` | Turn it off once nothing is running (`--now` for at once) |
+| `meinstack pair` | A new link for another device |
+| `meinstack uninstall` | Remove it all from AWS. Keeps a last snapshot of your disk unless you add `--delete-data` |
+
+## What it costs
+
+You pay AWS directly: the hourly price shown on the page while it is on, plus about $0.08 per GB a month for its disks, also while it is off. The spending alert only sends email; it does not stop anything.
+
+## Where your keys go
+
+- **AWS:** stay on your computer. If you paste keys, you can save them as the AWS profile `meinstack`.
+- **Tailscale token:** used from your computer during setup, never saved. The machine gets a separate key that works once.
+- **Claude, Codex, GitHub:** sent encrypted through Parameter Store in your AWS account, which the machine empties once it has read them. They then sit in files on the machine, and **any agent there can read them**. Give GitHub a token for only the repos you want agents to reach.
+
+The setup page is served by your own computer, only to your own computer, and only to the tab it opened.
+
+## What gets made
+
+One CloudFormation stack called `meinstack`: a network that accepts no connections, one Ubuntu machine, a data disk with daily backups kept for 7 days, and an optional budget email. In Tailscale it turns on MagicDNS and HTTPS certificates if they are off.
+
+HTTPS certificates put the machine's Tailscale name (like `meinstack.tail1234.ts.net`) in a public log, as with any certificate. Nobody outside your network can connect to it.
+
+## Working on it
+
+`src/` runs on the owner's computer, `host/` on the machine, `ui/` is the setup page.
+
+```bash
+npm install && npm test
+```
+
+- The idle guard (`host/agent_guard.py`) must treat anything it cannot read as busy.
+- Never log or print a key, and never put one in a script sent to the machine: Run Command keeps a history.
+- Every setup step must be safe to repeat.
+- Pin downloads by checksum. `workstation_update.py` keeps the agents, T3, Docker and Tailscale current afterwards.

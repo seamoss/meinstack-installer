@@ -1,0 +1,17 @@
+#!/bin/bash
+# Hold the workstation awake for exactly as long as a command runs:  ws-lease run -- make test
+set -euo pipefail
+[ "${1:-}" = run ] && [ "${2:-}" = -- ] && [ $# -ge 3 ] || { echo "usage: ws-lease run -- <command> [args]" >&2; exit 64; }
+shift 2
+f="/run/agent-leases/$(basename -- "$1" | tr -cd 'A-Za-z0-9._-').$$"
+exec 9>"$f"
+flock -x 9  # exclusive, so the guard's shared probe fails while we hold it
+# Order matters: lock first, then look. The guard marks draining first, then looks for locks,
+# so one of the two always sees the other.
+if [ -e /run/agent-guard/draining ]; then
+  rm -f "$f"
+  echo "ws-lease: the workstation is shutting down; start it again and retry" >&2
+  exit 75
+fi
+trap 'rm -f "$f"' EXIT
+"$@"

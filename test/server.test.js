@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { request } from "node:http";
+import { setupServer } from "../src/server.js";
+
+const size = (type, problem = null) => ({ type, cpus: 4, memory: 16, usd: 0.2, exact: true, zones: ["us-west-2b"], problem });
+function deps(over = {}) {
+  return { seen: {}, profiles: async () => ["work"], saveProfile: async () => {}, config: { load: async () => null }, pair: async () => ({ link: "l" }),
+    cloud: () => ({ identity: async () => ({ account: "1", name: "me" }), mayCreate: async () => {}, sizes: async () => [size("m7i.xlarge"), size("m7i.2xlarge", "Needs a paid AWS plan")] }),
+    tailscale: () => ({ check: async () => ({ needs: [] }) }),
+    async install(o) { this.seen.choices = o.choices; o.on("tailnet", "done"); return { link: "l", qr: "<svg/>" }; }, ...over };
+}
+async function start(d) {
+  const app = setupServer(d), url = await app.listen(), [base, secret] = url.split("/#");
+  const call = async (name, body, headers = {}) => { const r = await fetch(`${base}/api/${name}`, { method: "POST", headers: { "x-setup": secret, ...headers }, body: JSON.stringify(body || {}) }); return [r.status, await r.json()]; };
+  return { base, call, close: () => app.server.close() };
+}
+
+test("only the page we opened can use it", async () => {
+  const s = await start(deps());
+  try {
+    assert.equal((await s.call("state", {}, { "x-setup": "wrong" }))[0], 403);
+    assert.equal((await fetch(s.base + "/api/state")).status, 404);
+    const status = await new Promise((ok) => request(s.base + "/", { headers: { host: "evil.test" } }, (r) => { r.resume(); ok(r.statusCode); }).end());
+    assert.equal(status, 403);
+    assert.equal((await fetch(s.base + "/fonts/..%2f..%2fpackage.json")).status, 404);
+    assert.equal((await s.call("constructor"))[0], 404);
+    const page = await fetch(s.base + "/"); assert.equal(page.status, 200); assert.match(page.headers.get("content-security-policy"), /default-src 'none'/);
+  } finally { s.close(); }
+});
+test("steps are checked in order, and choices are passed on", async () => {
+  const d = deps(), s = await start(d);
+  const go = { size: "m7i.xlarge", disk: "100", idle: "60", keys: { claude: " sk-ant-oat01-abcdefgh " } };
+  try {
+    assert.match((await s.call("launch", go))[1].error, /AWS first/);
+    assert.match((await s.call("aws", { profile: "nope" }))[1].error, /list/);
+    assert.match((await s.call("aws", { accessKeyId: "x" }))[1].error, /AKIA/);
+    assert.equal((await s.call("aws", { profile: "work" }))[0], 200);
+    assert.match((await s.call("launch", go))[1].error, /Tailscale first/);
+    assert.match((await s.call("tailscale", { token: "tskey-auth-abcdefghijk" }))[1].error, /join key/);
+    assert.equal((await s.call("tailscale", { token: "tskey-api-abcdefghijk" }))[0], 200);
+    assert.match((await s.call("launch", { ...go, size: "m7i.2xlarge" }))[1].error, /paid/);
+    assert.match((await s.call("launch", { ...go, idle: "5" }))[1].error, /turn itself off/);
+    assert.match((await s.call("launch", { ...go, keys: { codex: "two words here" } }))[1].error, /codex/);
+    assert.equal((await s.call("launch", go))[0], 200);
+    assert.equal(d.seen.choices.keys.claude, "sk-ant-oat01-abcdefgh"); assert.equal(d.seen.choices.zone, "us-west-2b");
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal((await s.call("progress"))[1].result.link, "l");
+  } finally { s.close(); }
+});
+test("a failed step is shown and can be tried again", async () => {
+  let n = 0;
+  const s = await start(deps({ async install(o) { o.on("tools", "run"); if (!n++) throw Object.assign(new Error("broke"), { step: "tools" }); return { link: "l" }; } }));
+  const go = { size: "m7i.xlarge", disk: 100, idle: "off" };
+  try {
+    await s.call("aws", { profile: "work" }); await s.call("tailscale", { token: "tskey-api-abcdefghijk" });
+    await s.call("launch", go); await new Promise((r) => setTimeout(r, 20));
+    const [, p] = await s.call("progress"); assert.equal(p.error, "broke"); assert.equal(p.steps.find((x) => x.id === "tools").state, "fail");
+    assert.equal((await s.call("launch", go))[0], 200);
+  } finally { s.close(); }
+});

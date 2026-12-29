@@ -1,0 +1,36 @@
+{
+  "name": "meinstack",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sets up your own AWS workstation for coding agents: T3 Code, Claude and Codex, reached over Tailscale",
+  "type": "module",
+  "bin": {
+    "meinstack": "bin/meinstack.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "host",
+    "ui",
+    "!host/test_*.py",
+    "!**/__pycache__"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test && cd host && python3 -m unittest test_agent_guard test_workstation_update test_agent_keys"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudformation": "^3.1199.0",
+    "@aws-sdk/client-ec2": "^3.1199.0",
+    "@aws-sdk/client-freetier": "^3.1199.0",
+    "@aws-sdk/client-pricing": "^3.1199.0",
+    "@aws-sdk/client-service-quotas": "^3.1199.0",
+    "@aws-sdk/client-ssm": "^3.1199.0",
+    "@aws-sdk/client-sts": "^3.1199.0",
+    "@aws-sdk/credential-providers": "^3.1199.0",
+    "@smithy/shared-ini-file-loader": "^4.7.2",
+    "qrcode": "^1.5.4"
+  }
+}

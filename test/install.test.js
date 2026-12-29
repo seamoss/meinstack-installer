@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+process.env.MEINSTACK_HOME = mkdtempSync(join(tmpdir(), "ms-"));
+const { filesScript, install, STEPS } = await import("../src/install.js");
+const { template } = await import("../src/template.js");
+const { explain, wrap } = await import("../src/aws.js");
+const { Tailscale } = await import("../src/tailscale.js");
+const { uninstall } = await import("../src/cli.js");
+
+export function fakeCloud(over = {}) {
+  const log = [];
+  return { log, secrets: {},
+    async stack() { return this.made ? { id: "arn:x", status: "CREATE_COMPLETE", out: {} } : null; },
+    async createStack() { log.push("create"); this.made = true; },
+    async waitStack() { return { out: { InstanceId: "i-1", DataVolumeId: "vol-1" } }; },
+    async machine() { return { state: "running" }; }, async waitReachable() {}, async start() { log.push("start"); }, async stop() { log.push("stop"); }, async waitMachine() {},
+    async putSecret(_, n, v) { this.secrets[n] = v; }, async dropSecrets() { log.push("drop"); this.secrets = {}; },
+    async deleteStack() { log.push("delete"); }, async snapshots() { return [{ SnapshotId: "snap-1" }]; }, async deleteSnapshot(s) { log.push(s); },
+    async run(_, title, script) {
+      log.push(title); (this.scripts ||= []).push(script);
+      if (title === "join Tailscale") return 'hi\nRESULT {"node":"n1","host":"meinstack.tail1.ts.net"}\n';
+      if (title === "pairing link") return "Pair: https://meinstack.tail1.ts.net/pair#token=abc123\n";
+      return title === "start T3" ? "Claude: key saved\nT3 answers\n" : "";
+    }, ...over };
+}
+const fakeTs = () => ({ kept: null, async prepare() {}, async joinKey() { return "tskey-auth-one"; }, async keepForever(n) { this.kept = n; } });
+const choices = { name: "meinstack", region: "us-west-2", login: { profile: "p" }, size: "m7i.xlarge", keys: { claude: "sk-ant-oat-SECRET", codex: "" } };
+
+test("a full setup runs every step, saves no key and gives a link", async () => {
+  const cloud = fakeCloud(), ts = fakeTs(), saved = [], states = [];
+  const r = await install({ cloud, tailscale: ts, choices, on: (i, s) => states.push(i + s), remember: async (b) => saved.push(JSON.stringify(b)) });
+  assert.equal(r.link, "https://meinstack.tail1.ts.net/pair#token=abc123");
+  assert.match(r.qr, /<svg/);
+  for (const [id] of STEPS) assert.ok(states.includes(id + "done"), id);
+  assert.equal(ts.kept, "n1");
+  assert.ok(!saved.join().includes("SECRET") && !cloud.scripts.join().includes("SECRET") && !cloud.scripts.join().includes("tskey"));
+  assert.deepEqual(JSON.parse(saved.at(-1)), { name: "meinstack", region: "us-west-2", profile: "p", instance: "i-1", volume: "vol-1", host: "meinstack.tail1.ts.net" });
+});
+test("a failure names its step, clears the secrets, and the next run does not create twice", async () => {
+  const cloud = fakeCloud(); const good = cloud.run; let broken = true;
+  cloud.run = function (...a) { if (broken && a[1] === "tools") throw new Error("no"); return good.apply(this, a); };
+  const go = () => install({ cloud, tailscale: fakeTs(), choices, on() {}, remember: async () => {} });
+  await assert.rejects(go, (e) => e.step === "tools");
+  assert.deepEqual(cloud.secrets, {});
+  broken = false; await go();
+  assert.equal(cloud.log.filter((x) => x === "create").length, 1);
+});
+test("an unhealthy old stack is not touched", async () => {
+  const cloud = fakeCloud({ async stack() { return { status: "DELETE_FAILED" }; } });
+  await assert.rejects(install({ cloud, tailscale: fakeTs(), choices, on() {}, remember: async () => {} }), /not healthy/);
+});
+test("uninstall needs the name, and keeps the disk copy unless told otherwise", async () => {
+  const box = { name: "meinstack", instance: "i-1", volume: "vol-1" };
+  const go = async (answer, deleteData) => { const cloud = fakeCloud(); cloud.made = true; let gone = false; await uninstall(cloud, box, { deleteData, ask: async () => answer, say() {}, forget: async () => { gone = true; } }); return [cloud.log, gone]; };
+  assert.deepEqual(await go("yes", true), [[], false]);
+  const [kept] = await go("meinstack", false); assert.ok(kept.includes("delete") && !kept.includes("snap-1") && kept.indexOf("stop") < kept.indexOf("delete"));
+  assert.ok((await go("meinstack", true))[0].includes("snap-1"));
+});
+test("the machine takes no connections, cannot be deleted by a shutdown, and fits AWS's limits", () => {
+  const r = template().Resources;
+  assert.equal(r.Firewall.Properties.SecurityGroupIngress, undefined);
+  assert.equal(r.Host.Properties.InstanceInitiatedShutdownBehavior, "stop");
+  assert.equal(r.DataDisk.DeletionPolicy, "Snapshot");
+  assert.ok(JSON.stringify(template()).length < 51200);
+  assert.ok(r.Host.Properties.UserData["Fn::Base64"]["Fn::Join"][1].join("").length < 15000);
+});
+test("scripts survive the trip through sh, and errors come back", () => {
+  const go = (s) => execFileSync("sh", ["-c", wrap(gzipSync(s).toString("base64"))], { encoding: "utf8", stdio: "pipe" });
+  assert.equal(go(`set -o pipefail; echo "it's $((1+1))"`), "it's 2\n");
+  assert.throws(() => go("exit 3"), (e) => e.status === 3);
+  assert.ok(wrap(gzipSync(filesScript()).toString("base64")).length < 60_000);
+  assert.ok(gunzipSync(gzipSync(filesScript())).toString().includes("agent_guard.py"));
+});
+test("AWS errors say what to do", () => {
+  assert.match(explain(new Error("You have requested more vCPU capacity than your current vCPU limit of 1 allows")), /Service Quotas/);
+  assert.match(explain(new Error("User: x is not authorized to perform: iam:CreateRole on y")), /iam:CreateRole.*administrator/);
+});
+test("Tailscale: turns on only what is off, and asks for a single-use key", async () => {
+  const calls = [];
+  const ts = new Tailscale("t", async (url, o) => { calls.push([o.method, url.split("v2")[1], o.body && JSON.parse(o.body)]);
+    return new Response(JSON.stringify(url.endsWith("settings") ? { httpsEnabled: false } : url.endsWith("preferences") ? { magicDNS: true } : { key: "k" })); });
+  await ts.prepare(); await ts.joinKey();
+  assert.deepEqual(calls.filter((c) => c[0] === "PATCH"), [["PATCH", "/tailnet/-/settings", { httpsEnabled: true }]]);
+  assert.ok(!calls.some((c) => c[0] === "POST" && c[1].includes("dns")));
+  assert.equal(calls.at(-1)[2].capabilities.devices.create.reusable, false);
+  await assert.rejects(new Tailscale("t", async () => new Response("{}", { status: 401 })).check(), /did not accept/);
+});
