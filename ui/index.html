@@ -31,9 +31,20 @@ label.n{display:block;margin:0 0 5px;font-size:15px}.hint{font-size:14px;color:v
 input:not([type=radio],[type=checkbox]),select{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line2);background:var(--void);color:var(--ink);font:400 16px var(--mono)}
 select{font-family:inherit}input[type=radio],input[type=checkbox]{accent-color:var(--cyan);width:18px;height:18px;flex:none}
 .pick{display:flex;gap:10px;align-items:center;min-height:44px}
+.todo{list-style:none;margin:0 0 20px;padding:0;counter-reset:n}.todo li{counter-increment:n;display:flex;gap:14px;align-items:center;border-top:1px solid var(--line);padding:14px 0;flex-wrap:wrap}
+.todo li::before{content:counter(n);flex:none;width:34px;height:38px;display:grid;place-items:center;font:600 15px var(--display);background:var(--line2);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.todo li.ok::before{content:"✓";background:var(--cyan);color:var(--void)}.todo div{flex:1 1 220px}.todo b,.agent b,.card b{font:600 17px var(--display);display:block;color:var(--ink)}.todo span{color:var(--muted);font-size:15px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--cyan);color:var(--cyan);font:600 15px var(--display);text-decoration:none;background:none}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--muted);min-height:32px}details p{margin-top:8px}
+.agent{border-top:1px solid var(--line);padding:14px 0}.agent .top{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap}.agent small{display:block;font-size:14px;color:var(--muted)}
+.agent .top>div:first-child{flex:1 1 200px}.pills{display:flex;border:1px solid var(--line2)}.pills label{position:relative;cursor:pointer}.pills input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pills span{display:flex;align-items:center;min-height:44px;padding:0 14px;font:600 14px var(--display);color:var(--muted)}.pills label+label{border-left:1px solid var(--line2)}
+.pills :checked+span{background:var(--cyan);color:var(--void)}.pills :focus-visible+span{outline:2px solid var(--ink);outline-offset:-4px}.agent .key{margin-top:12px}
+#cards{display:grid;gap:12px;margin:18px 0}.card{border:1px solid var(--amber);background:rgb(255 194 75/6%);padding:16px}.card.starting{border-color:var(--line2);background:none}.card p{margin:4px 0 12px;font-size:15px}
+.card .code{font:400 26px var(--mono);letter-spacing:.08em;color:var(--ink);margin:0 0 12px}.card .bad{color:var(--red)}.card form{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.card form input{flex:1 1 200px;width:auto}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 button{min-height:48px;padding:0 22px;border:1px solid var(--line2);background:var(--plate);color:var(--ink);font-size:15px;letter-spacing:.04em;cursor:pointer}
-#open{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;font:600 15px var(--display);letter-spacing:.04em;text-decoration:none}button.go,#open{background:var(--cyan);border-color:var(--cyan);color:var(--void)}button:disabled{opacity:.5;cursor:default}button.hex.now{opacity:1}
+#open.off{opacity:.5}#open{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;font:600 15px var(--display);letter-spacing:.04em;text-decoration:none}button.go,#open{background:var(--cyan);border-color:var(--cyan);color:var(--void)}button:disabled{opacity:.5;cursor:default}button.hex.now{opacity:1}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .say{color:var(--red);margin:14px 0 0;white-space:pre-line;overflow-wrap:anywhere}.say:empty{display:none}
@@ -51,7 +62,7 @@ clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic
 #list+.row{margin-top:18px}#list li{display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:center;min-height:44px;border-top:1px solid var(--line);color:var(--muted)}
 #list li::before{content:"";width:18px;height:20px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--line2)}
 #list .run,#list .done{color:var(--ink)}#list .run::before{background:var(--violet);animation:pulse 1.1s ease-in-out infinite alternate}
-#list .done::before{background:var(--cyan)}#list .fail{color:var(--red)}#list .fail::before{background:var(--red)}
+#list .done::before{background:var(--cyan)}#list .need{color:var(--amber)}#list .need::before{background:var(--amber)}#list .fail{color:var(--red)}#list .fail::before{background:var(--red)}
 #list small{font:400 13px var(--mono);color:var(--muted);text-align:right;overflow-wrap:anywhere}
 @keyframes pulse{to{opacity:.35;transform:scale(.8)}}
 #qr{width:220px;margin:18px auto}#qr img{display:block;width:100%}
@@ -82,19 +93,24 @@ clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic
 </section>
 
 <section id="p1" hidden>
-<h2>Connect Tailscale</h2>
-<p>Tailscale is the private network you'll use to reach the machine. Nothing on it is open to the internet.</p>
-<p>In <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noreferrer">Tailscale's key settings</a>, choose <b>Generate access token</b>. One day is long enough. No account yet? <a href="https://login.tailscale.com/start" target="_blank" rel="noreferrer">Make one first</a>.</p>
-<div class="f"><label class="n" for="ts">API access token</label><input id="ts" type="password" autocomplete="off" placeholder="tskey-api-..."><p class="hint">Used during setup and never saved.</p></div>
-<button class="go" data-do="tailscale">Connect Tailscale</button><p class="say" role="alert"></p>
+<h2>Your private network</h2>
+<p>Tailscale connects your devices to your workstation, and nobody else's. It's free for personal use. You'll put it on two things:</p>
+<ol class="todo">
+<li id="tsme"><div><b>This computer</b><span id="tssay">Checking...</span></div><a class="btn" id="tsget" href="https://tailscale.com/download" target="_blank" rel="noreferrer" hidden>Get Tailscale</a></li>
+<li><div><b>Your workstation</b><span>During launch we'll show an "Add to Tailscale" button. Press it and sign in with the same account.</span></div></li>
+</ol>
+<button class="go" data-do="tailscale">Continue</button><p class="say" role="alert"></p>
+<details><summary>Rather not press anything during launch?</summary>
+<p>Paste a Tailscale token and we'll add the workstation for you. In <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noreferrer">Tailscale's key settings</a>, choose <b>Generate access token</b>. One day is long enough.</p>
+<label class="n" for="ts">API access token</label><input id="ts" type="password" autocomplete="off" placeholder="tskey-api-..."><p class="hint">Used during setup and never saved.</p></details>
 </section>
 
 <section id="p2" hidden>
-<h2>Sign in your agents</h2>
-<p>All optional. You can sign in later from T3's terminal instead. Keys travel encrypted through your own AWS account, and that copy is deleted once the machine has them. Agents on the machine can read them.</p>
-<div class="f"><label class="n" for="claude">Claude</label><input id="claude" type="password" autocomplete="off" placeholder="sk-ant-..."><p class="hint">For a Claude subscription, run <code>claude setup-token</code> on this computer and paste the result. An API key works too.</p></div>
-<div class="f"><label class="n" for="codex">Codex</label><input id="codex" type="password" autocomplete="off" placeholder="sk-..."><p class="hint">An OpenAI API key. For a ChatGPT plan, leave this empty and run <code>codex login --device-auth</code> later.</p></div>
-<div class="f"><label class="n" for="github">GitHub</label><input id="github" type="password" autocomplete="off" placeholder="github_pat_..."><p class="hint">A <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noreferrer">fine-grained token</a> for only the repos your agents should reach.</p></div>
+<h2>Choose your agents</h2>
+<p>"My plan" signs in with a subscription you already pay for: near the end of setup we show you a link to open. You can skip any of these and sign in later from T3.</p>
+<div id="agents"></div>
+<p class="hint">Keys travel encrypted through your own AWS account, and that copy is deleted once the machine has them. Agents on the machine can read any key or login you give it.</p>
+<div class="f"></div>
 <button class="go" data-do="agents">Continue</button><p class="say" role="alert"></p>
 </section>
 
@@ -114,11 +130,12 @@ clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic
 <div id="ready"><h2>Ready to launch</h2><dl id="sum"></dl>
 <button id="hold" aria-describedby="holdhint">Hold to launch</button>
 <p class="mid" id="holdhint">Hold for a moment. AWS starts charging from here.</p></div>
-<div id="going" hidden><h2 id="gt">Launching</h2><p id="gp">This takes a while. Keep this page and the terminal open.</p><ol id="list" aria-live="polite"></ol>
+<div id="going" hidden><h2 id="gt">Launching</h2><p id="gp">This takes a while. Keep this page and the terminal open.</p><div id="cards" aria-live="polite"></div><ol id="list"></ol>
 <div class="row"><button class="go" id="retry" hidden>Try again from here</button></div></div>
-<div id="up" hidden><h2>You're up</h2><p>Turn Tailscale on for this computer, then open T3.</p>
-<div class="row"><a id="open" class="go" target="_blank" rel="noreferrer">Open T3</a><button id="again">New link</button></div>
+<div id="up" hidden><h2>You're up</h2><p id="upsay">Checking whether this computer can reach it...</p>
+<div class="row"><a id="open" class="go" target="_blank" rel="noreferrer">Open T3</a><a class="btn" id="upget" href="https://tailscale.com/download" target="_blank" rel="noreferrer" hidden>Get Tailscale</a><button id="again">New link</button></div>
 <div id="qr"></div><p id="exp" class="hint">For your phone, install Tailscale there first. Each link works once, for 15 minutes, so if you opened T3 here, press New link before you scan.</p>
+<p id="expire" class="hint" hidden></p>
 <p>From your terminal: <code>meinstack start</code>, <code>stop</code>, <code>status</code> and <code>uninstall</code>.</p></div>
 <p class="say" role="alert"></p>
 </section>
@@ -138,7 +155,7 @@ let locked=false;
 function show(i){at=i;reached=Math.max(reached,i);
   for(let n=0;n<5;n++)$("p"+n).hidden=n!==i;
   $("steps").replaceChildren(...NAMES.map((name,n)=>{const li=el("li"),b=el("button",name,"hex"+(n===i?" now":n<reached?" done":""));b.disabled=locked||n>reached||n===i;if(n===i)b.setAttribute("aria-current","step");b.onclick=()=>show(n);li.append(b);return li}));
-  if(i===4&&!locked)summary()}
+  if(i===1)look();if(i===4&&!locked)summary()}
 function how(){const keys=$("how-keys").checked;$("by-keys").hidden=!keys;$("by-profile").hidden=keys}
 $("how-keys").onchange=$("how-profile").onchange=how;
 for(const [k,v] of Object.entries(REGIONS))$("region").append(new Option(v+" ("+k+")",k));
@@ -147,18 +164,37 @@ function drawSizes(){const old=document.querySelector("[name=size]:checked")?.va
     l.append(r,el("b",s.cpus+" CPUs, "+s.memory+" GB"),el("span",(s.exact?"":"about ")+usd(s.usd)+" an hour","usd"),el("span",s.problem||s.note,s.problem?"warn":""));return l}));
   if(!free.length)say(3,"This AWS account can't run any of these sizes in this region yet. Ask AWS for a higher CPU limit in Service Quotas, or try another region.")}
 const picked=()=>sizes.find(s=>s.type===document.querySelector("[name=size]:checked")?.value);
-function summary(){const s=picked(),disk=+$("disk").value,has=["claude","codex","github"].filter(k=>$(k).value.trim());
+function summary(){const s=picked(),disk=+$("disk").value,has=AGENTS.filter(a=>how2(a.id)!=="no");
   const rows=[["AWS account",who.account+", as "+who.name],["Region",REGIONS[region]||region],["Machine",s.cpus+" CPUs, "+s.memory+" GB, "+(s.exact?"":"about ")+usd(s.usd)+" an hour while on"],
-    ["Disks","about "+usd((disk+40)*.08)+" a month, also while off, plus daily backups"],["Turns off",$("idle").selectedOptions[0].text],["Signed in",has.length?has.map(k=>({claude:"Claude",codex:"Codex",github:"GitHub"})[k]).join(", "):"Nothing yet"]];
+    ["Disks","about "+usd((disk+40)*.08)+" a month, also while off, plus daily backups"],["Turns off",$("idle").selectedOptions[0].text],["Agents",has.length?has.map(a=>a.name+({plan:" (you sign in)",key:" (key)"}[how2(a.id)]||"")).join(", "):"None yet; sign in later from T3"],["You'll be asked to",[$("ts").value.trim()?"":"add it to Tailscale",plans().length?"sign in "+plans().length+(plans().length>1?" accounts":" account"):""].filter(Boolean).join(", then ")||"do nothing"]];
   if(needs.length)rows.push(["In Tailscale","turns on "+needs.join(" and ")]);
   $("sum").replaceChildren(...rows.flatMap(([a,b])=>[el("dt",a),el("dd",b)]));say(4,"")}
+const AGENTS=[
+  {id:"claude",name:"Claude",note:"Claude Code",plan:1,ph:"sk-ant-...",hint:"An API key from the Anthropic Console, billed per use."},
+  {id:"codex",name:"Codex",note:"OpenAI's agent",plan:1,ph:"sk-...",hint:"An OpenAI API key, billed per use."},
+  {id:"mistral",name:"Mistral Vibe",note:"Mistral's agent",plan:1,ph:"",hint:"A Mistral API key, billed per use."},
+  {id:"bedrock",name:"Bedrock models",note:"Kimi, GLM, Grok, Qwen and more, in OpenCode. No key: AWS bills you per use.",toggle:1},
+  {id:"openrouter",name:"OpenRouter",note:"Hundreds of models, in OpenCode",ph:"sk-or-...",hint:"An OpenRouter key. Set a spending limit on it there."},
+  {id:"github",name:"GitHub",note:"So agents can push code and open pull requests",plan:"Sign in",key:"Token",ph:"github_pat_...",hint:"A fine-grained token for only the repos your agents should reach. Signing in instead gives them every repo you can reach."}];
+for(const a of AGENTS){const box=el("div",null,"agent"),top=el("div",null,"top"),name=el("div"),pills=el("div",null,"pills");
+  name.append(el("b",a.name),el("small",a.note));pills.setAttribute("role","radiogroup");pills.setAttribute("aria-label",a.name);
+  const choices=[["no","Not now"],...(a.toggle?[["on","Turn on"]]:[]),...(a.plan?[["plan",a.plan===1?"My plan":a.plan]]:[]),...(a.toggle?[]:[["key",a.key||"API key"]])];
+  for(const [v,t] of choices){const l=el("label"),i=el("input");i.type="radio";i.name="a-"+a.id;i.value=v;i.checked=v==="no";i.onchange=()=>{if(!a.toggle)$("k-"+a.id).hidden=v!=="key"};l.append(i,el("span",t));pills.append(l)}
+  top.append(name,pills);box.append(top);
+  if(!a.toggle){const k=el("div",null,"key"),i=el("input");k.id="k-"+a.id;k.hidden=true;i.id=a.id;i.type="password";i.autocomplete="off";i.placeholder=a.ph;i.setAttribute("aria-label",a.name+" key");k.append(i,el("p",a.hint,"hint"));box.append(k)}
+  $("agents").append(box)}
+const how2=(id)=>document.querySelector("[name=a-"+id+"]:checked").value;
+const plans=()=>AGENTS.filter(a=>how2(a.id)==="plan").map(a=>a.id),withKey=()=>AGENTS.filter(a=>how2(a.id)==="key").map(a=>a.id);
+async function look(){while(at===1){try{const d=await post("local");$("tsme").classList.toggle("ok",d.on);$("tsget").hidden=d.on||d.installed;
+    $("tssay").textContent=d.on?"Connected"+(d.who?" as "+d.who:""):d.installed?"Tailscale is installed. Open it and sign in; this updates by itself.":"Install it and sign in. This updates by itself, or do it later."}catch{}
+  await new Promise(r=>setTimeout(r,3000))}}
 const DO={
   async aws(){const b=$("how-keys").checked?{accessKeyId:$("kid").value,secretAccessKey:$("ksec").value,sessionToken:$("ktok").value,save:$("ksave").checked}:{profile:$("profile").value};
     const d=await post("aws",{...b,region:$("region").value});
     if(b.save){$("profile").append(new Option("meinstack","meinstack",true,true));$("how-profile").checked=true;$("how-profile").disabled=false;for(const k of["kid","ksec","ktok"])$(k).value="";how()}
     who=d.account;region=d.region;sizes=d.sizes;drawSizes();show(1)},
   async tailscale(){needs=(await post("tailscale",{token:$("ts").value})).needs;show(2)},
-  agents(){show(3)},
+  agents(){for(const k of withKey())if(!$(k).value.trim())throw Error("Paste the key for "+AGENTS.find(a=>a.id===k).name+", or choose Not now.");show(3)},
   size(){if(!picked())throw Error("Choose a size.");show(4)}};
 document.querySelectorAll("[data-do]").forEach(b=>b.onclick=async()=>{const i=at,old=b.textContent;say(i,"");b.disabled=true;if(i<2)b.textContent="Checking...";
   try{await DO[b.dataset.do]()}catch(e){say(i,e.message)}finally{b.disabled=false;b.textContent=old}});
@@ -170,15 +206,37 @@ const down=()=>{if(!from&&!locked){from=performance.now();requestAnimationFrame(
 hold.onpointerdown=down;hold.onpointerup=hold.onpointerleave=hold.onpointercancel=hold.onblur=let_go;hold.oncontextmenu=e=>e.preventDefault();
 hold.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)down()}};hold.onkeyup=let_go;
 async function launch(){if(locked)return;locked=true;say(4,"");show(4);
-  try{draw(await post("launch",{size:picked().type,disk:$("disk").value,idle:$("idle").value,email:$("email").value,keys:{claude:$("claude").value,codex:$("codex").value,github:$("github").value}}));watch()}
+  try{draw(await post("launch",{size:picked().type,disk:$("disk").value,idle:$("idle").value,email:$("email").value,plans:plans(),bedrock:how2("bedrock")==="on",keys:Object.fromEntries(withKey().map(k=>[k,$(k).value]))}));watch()}
   catch(e){locked=false;show(4);let_go();say(4,e.message)}}
 function draw(j){$("ready").hidden=true;$("going").hidden=!!j.result;$("up").hidden=!j.result;
-  $("list").replaceChildren(...j.steps.map(s=>{const li=el("li",null,s.state);li.append(el("span",s.title),el("small",s.detail||""));return li}));
-  $("gt").textContent=j.error?"Setup stopped":"Launching";$("gp").textContent=j.error?(j.steps[1].state==="done"?"The machine is on and AWS is charging for it, and it won't turn itself off yet. Try again to carry on from here, or run meinstack uninstall in your terminal to remove it.":"You can try again from here."):"This takes a while. Keep this page and the terminal open.";$("retry").hidden=!j.error;say(4,j.error);
+  const need=cards(j);
+  $("list").replaceChildren(...j.steps.filter(s=>s.state!=="skip").map(s=>{const li=el("li",null,need&&s.state==="run"?"need":s.state);li.append(el("span",s.title),el("small",s.detail||""));return li}));
+  $("gt").textContent=j.error?"Setup stopped":need?"Over to you":"Launching";document.title=need?"Your turn: MeinStack":"Set up MeinStack";$("gp").textContent=j.error?(j.steps[0].state==="done"?"The machine is on and AWS is charging for it, and it won't turn itself off yet. Try again to carry on from here, or run meinstack uninstall in your terminal to remove it.":"You can try again from here."):need?"Your turn. Finish this in your browser and setup carries on by itself.":"This takes a while. Keep this page and the terminal open.";$("retry").hidden=!j.error;say(4,j.error);
   if(j.result)link(j.result)}
-function link(r){$("open").href=r.link;const i=el("img");i.alt="QR code for opening T3 on another device";i.src="data:image/svg+xml,"+encodeURIComponent(r.qr);$("qr").replaceChildren(i)}
+const drawn={};
+function cards(j){const live=j.error||j.result?[]:j.cards,ids=live.map(c=>c.id);
+  for(const id in drawn)if(!ids.includes(id)){drawn[id].node.remove();delete drawn[id]}
+  for(const c of live){const key=JSON.stringify(c);if(drawn[c.id]?.key===key)continue; // leave a card alone while someone types in it
+    const typed=drawn[c.id]?.node.querySelector("input")?.value||"",d=el("div",null,"card "+c.state),answer=(b)=>post("answer",{id:c.id,...b}).catch(e=>say(4,e.message));d.append(el("b",c.title));
+    const row=el("div",null,"row");
+    if(c.state==="waiting"){d.append(el("p",c.message||c.text));if(c.code)d.append(el("div",c.code,"code"));const a=el("a",c.button,"btn");a.href=c.url;a.target="_blank";a.rel="noreferrer";row.append(a);
+      if(c.code){const b=el("button","Copy code");b.onclick=()=>navigator.clipboard.writeText(c.code).then(()=>{b.textContent="Copied"},()=>{b.textContent="Select it to copy"});row.append(b)}}
+    else if(c.state==="failed"){d.append(el("p",c.message||"That didn't work.","bad"));const b=el("button","Try again");b.onclick=()=>{b.disabled=true;answer({do:"retry"})};row.append(b)}
+    else d.append(el("p","Getting your link..."));
+    if(c.skip&&c.state!=="starting"){const b=el("button","Skip");b.onclick=()=>{b.disabled=true;answer({do:"skip"})};row.append(b)}
+    d.append(row);
+    if(c.paste){const f=el("form"),i=el("input"),b=el("button","Finish");i.placeholder="Paste the code here";i.setAttribute("aria-label",c.title+": code");i.autocomplete="off";i.value=typed;f.append(i,b);f.onsubmit=e=>{e.preventDefault();say(4,"");b.disabled=true;answer({do:"paste",code:i.value}).finally(()=>{b.disabled=false})};d.append(f)}
+    drawn[c.id]?drawn[c.id].node.replaceWith(d):$("cards").append(d);drawn[c.id]={key,node:d}}
+  $("cards").hidden=!live.length;return live.some(c=>c.state==="waiting"||c.state==="failed")}
+let reaching=false;
+async function reach(){if(reaching)return;reaching=true;for(;;){let d;try{d=await post("local")}catch{break}
+    $("open").classList.toggle("off",!d.reaches);
+    $("upsay").textContent=d.reaches?"This computer can reach it. Open T3 and start your first project.":!d.installed?"One thing left: get Tailscale on this computer and sign in with the same account. This page notices by itself.":!d.on?"One thing left: open Tailscale on this computer and sign in with the same account. This page notices by itself.":"This computer is on Tailscale"+(d.who?" as "+d.who:"")+" but can't see the workstation yet. Check that both use the same account.";
+    $("upget").hidden=d.installed;if(d.reaches)break;await new Promise(r=>setTimeout(r,3000))}reaching=false}
+function link(r){reach();if(r.expires){$("expire").hidden=false;$("expire").textContent="Tailscale will ask the workstation to sign in again on "+new Date(r.expires).toLocaleDateString()+". To stop that, open Tailscale's machine list, find meinstack and choose Disable key expiry."}
+  $("open").href=r.link;const i=el("img");i.alt="QR code for opening T3 on another device";i.src="data:image/svg+xml,"+encodeURIComponent(r.qr);$("qr").replaceChildren(i)}
 async function watch(){let lost=0;for(;;){await new Promise(r=>setTimeout(r,1500));try{const j=await post("progress");lost=0;draw(j);if(!j.running)break}catch(e){if(++lost>3){say(4,e.message);break}}}
-  for(const k of["ts","claude","codex","github"])if(!$("up").hidden)$(k).value=""}
+  for(const k of["ts","claude","codex","mistral","openrouter","github"])if(!$("up").hidden)$(k).value=""}
 $("retry").onclick=()=>{locked=false;if(!picked()){reached=0;return location.reload()}launch()};
 $("again").onclick=async e=>{e.target.disabled=true;say(4,"");try{link(await post("pair"))}catch(x){say(4,x.message)}finally{e.target.disabled=false}};
 post("state").then(d=>{for(const p of d.profiles)$("profile").append(new Option(p,p));

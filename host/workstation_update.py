@@ -3,7 +3,7 @@
 
 Runs as root every two minutes from a systemd timer, and looks for new versions every four hours the
 machine is on, including soon after it starts. There are two groups:
-  harness  Claude Code and Codex. New models need a current one, so these never wait. Each version gets
+  harness  Claude Code, Codex and OpenCode. New models need a current one, so these never wait. Each version gets
            its own folder and a link is switched, so working agents are not disturbed.
   rest     T3, Tailscale, Docker and gh. Restarting these interrupts work, so they are installed only
            when the idle guard has seen nothing running for ten minutes.
@@ -14,6 +14,7 @@ install-tools.sh pins.
 
 To hold something back, as root: echo '{"skip": ["t3"]}' > /etc/workstation-update.json
 """
+import base64
 import datetime as dt
 import fcntl
 import hashlib
@@ -144,6 +145,21 @@ def extract(archive, member, target):
     os.chmod(target, 0o755)
 
 
+def check_opencode():
+    if not os.path.exists(BIN + "/opencode"):  # the owner did not choose it
+        return None
+    latest = npm_latest("@opencode/cli-linux-x64")
+    want = version(latest["version"])
+
+    def unpack(folder):
+        data = fetch(latest["dist"]["tarball"])
+        if "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode() != latest["dist"]["integrity"]:
+            raise RuntimeError("the download does not match its checksum")
+        extract(data, "package/bin/opencode", folder + "/opencode")
+        return "opencode"
+    return installed("opencode"), want, lambda: switch_to("opencode", want, unpack)
+
+
 def check_gh():
     have = installed("gh")
     release = json.loads(fetch("https://api.github.com/repos/cli/cli/releases/latest"))
@@ -229,6 +245,7 @@ def check_t3():
 HARNESS = [
     ("claude", lambda: check_npm("claude", "@anthropic-ai/claude-code")),
     ("codex", lambda: check_npm("codex", "@openai/codex")),
+    ("opencode", check_opencode),
 ]
 REST = [
     ("gh", check_gh),

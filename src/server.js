@@ -6,6 +6,8 @@ import { Cloud, explain, profiles, saveProfile } from "./aws.js";
 import { Tailscale } from "./tailscale.js";
 import { install, pair, STEPS } from "./install.js";
 import * as config from "./config.js";
+import { ASKS } from "./ask.js";
+import { localTailscale, reaches } from "./local.js";
 
 const UI = new URL("../ui/", import.meta.url);
 const TYPES = { html: "text/html; charset=utf-8", woff2: "font/woff2" };
@@ -15,11 +17,11 @@ const need = (ok, why) => { if (!ok) throw new Refused(why); };
 const clean = (v) => (typeof v === "string" ? v.trim() : "");
 const KEY = /^[\x21-\x7e]{8,3000}$/;
 
-const real = { cloud: (login, region) => new Cloud(login, region), tailscale: (t) => new Tailscale(t), install, pair, profiles, saveProfile, config };
+const real = { cloud: (login, region) => new Cloud(login, region), tailscale: (t) => new Tailscale(t), install, pair, profiles, saveProfile, config, localTailscale, reaches };
 
 export function setupServer(deps = real) {
   const secret = randomBytes(24).toString("base64url");
-  const s = { login: null, region: null, account: null, tailscale: null, sizes: null, job: null };
+  const s = { login: null, region: null, account: null, tailscale: null, sizes: null, job: null, signedIn: new Set() };
 
   const api = {
     async state() {
@@ -47,8 +49,15 @@ export function setupServer(deps = real) {
       Object.assign(s, { login, region, account, sizes: await cloud.sizes() });
       return { account, region, sizes: s.sizes.map(({ zones, ...size }) => size) };
     },
+    /** Is this computer on Tailscale, and can it open T3 yet? */
+    async local() {
+      const [me, box] = await Promise.all([deps.localTailscale(), deps.config.load()]);
+      return { ...me, reaches: !!(s.job?.result && box?.host) && await deps.reaches(box.host) };
+    },
+    /** Optional: with a token, nobody has to press anything in Tailscale. */
     async tailscale(b) {
       const token = clean(b.token);
+      if (!token) { s.tailscale = null; return { needs: [] }; }
       need(!token.startsWith("tskey-auth-"), "That is a join key. Make an API access token instead, which starts with tskey-api-.");
       need(/^tskey-api-[\w-]{10,}$/.test(token), "The token should start with tskey-api-.");
       const ts = deps.tailscale(token);
@@ -59,7 +68,6 @@ export function setupServer(deps = real) {
     async launch(b) {
       need(!s.job?.running, "Setup is already running.");
       need(s.login && s.sizes, "Connect AWS first.");
-      need(s.tailscale, "Connect Tailscale first.");
       const size = s.sizes.find((x) => x.type === b.size);
       const saved = await deps.config.load();
       need(!saved || saved.region === s.region, `This computer already set up a workstation in ${saved?.region}. Choose that region to carry on, or run \`meinstack uninstall\` first.`);
@@ -68,16 +76,17 @@ export function setupServer(deps = real) {
       need(Number.isInteger(disk) && disk >= 30 && disk <= 1000, "The disk can be 30 to 1000 GB.");
       need(b.idle === "off" || (/^\d+$/.test(b.idle) && b.idle >= 15 && b.idle <= 240), "Choose when it should turn itself off.");
       need(!email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), "That email address looks wrong.");
-      const keys = {};
-      for (const k of ["claude", "codex", "github"]) {
+      const keys = {}, plans = [];
+      for (const k of ["claude", "codex", "mistral", "openrouter", "github"]) {
+        if (b.plans?.includes(k)) { need(ASKS[k], "That has no plan to sign in with."); plans.push(k); continue; }
         const v = clean(b.keys?.[k]);
         if (v) { need(KEY.test(v), `The ${k} key has spaces or characters a key can't have.`); keys[k] = v; }
       }
-      const job = s.job = { running: true, steps: STEPS.map(([id, title]) => ({ id, title, state: "wait" })), error: null, result: null };
+      const job = s.job = { running: true, cards: [], actions: [], steps: STEPS.map(([id, title]) => ({ id, title, state: "wait" })), error: null, result: null };
       const cloud = deps.cloud(s.login, s.region);
       deps.install({
-        cloud, tailscale: s.tailscale,
-        choices: { name: "meinstack", region: s.region, login: s.login, size: size.type, zone: size.zones[0], disk, idle: String(b.idle), email, keys },
+        cloud, tailscale: s.tailscale, cards: job.cards, actions: job.actions,
+        choices: { name: "meinstack", region: s.region, login: s.login, size: size.type, zone: size.zones[0], disk, idle: String(b.idle), email, keys, plans, bedrock: b.bedrock === true, signedIn: s.signedIn },
         on(id, state, detail) { Object.assign(job.steps.find((x) => x.id === id), { state, detail }); },
       }).then((r) => { job.result = r; }, (e) => {
         job.error = explain(e);
@@ -88,7 +97,16 @@ export function setupServer(deps = real) {
     },
     progress() {
       need(s.job, "Nothing is running.");
-      return { running: s.job.running, steps: s.job.steps, error: s.job.error, result: s.job.result };
+      return { running: s.job.running, steps: s.job.steps, cards: s.job.cards.filter((c) => c.state !== "done" && c.state !== "skipped"), error: s.job.error, result: s.job.result };
+    },
+    async answer(b) {
+      const card = s.job?.running && s.job.cards.findLast((c) => c.id === b.id);
+      need(card && ["retry", "skip", "paste"].includes(b.do), "That sign-in is over.");
+      const code = clean(b.code);
+      need(b.do !== "paste" || KEY.test(code), "Paste the whole code.");
+      need(b.do !== "skip" || card.skip, "This one is needed.");
+      s.job.actions.push({ id: b.id, do: b.do, code });
+      return {};
     },
     async pair() {
       const box = await deps.config.load();

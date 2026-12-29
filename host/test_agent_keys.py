@@ -12,7 +12,7 @@ class Keys(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, env = d + "/in", d + "/service.env"
             with open(src, "w") as f:
-                json.dump({"claude": "sk-ant-api03-SECRET", "codex": "sk-SECRET"}, f)
+                json.dump({"keys": {"claude": "sk-ant-api03-SECRET", "codex": "sk-SECRET"}}, f)
             done = mock.Mock(returncode=0)
             with mock.patch.object(k, "ENV", env), mock.patch.object(k.subprocess, "run", return_value=done) as run, \
                     mock.patch("builtins.print") as say:
@@ -28,6 +28,24 @@ class Keys(unittest.TestCase):
             k.main("/dev/null")
             with open(d + "/e") as f:
                 self.assertIn("T3CODE_HOST=127.0.0.1", f.read())
+
+    def test_a_second_run_keeps_the_other_keys(self):
+        before = k.settings({"claude": "sk-ant-oat01-a", "openrouter": "or"})
+        after = k.settings({"claude": "sk-ant-api03-b"}, before)
+        self.assertEqual((after["OPENROUTER_API_KEY"], after["ANTHROPIC_API_KEY"]), ("or", "sk-ant-api03-b"))
+        self.assertNotIn("CLAUDE_CODE_OAUTH_TOKEN", after)
+
+    def test_t3_is_told_about_agents_and_keeps_its_settings(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(k, "SETTINGS", d + "/u/settings.json"):
+            k.offer(["mistral"])
+            with open(k.SETTINGS) as f:
+                data = json.load(f)
+            data["theme"] = "x"
+            k.write(k.SETTINGS, json.dumps(data))
+            k.offer(["opencode"])
+            with open(k.SETTINGS) as f:
+                data = json.load(f)
+            self.assertEqual((data["theme"], sorted(data["providerInstances"])), ("x", ["acpRegistry_mistral_vibe", "opencode"]))
 
 
 if __name__ == "__main__":

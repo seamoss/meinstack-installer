@@ -10,6 +10,8 @@ const { filesScript, install, STEPS } = await import("../src/install.js");
 const { template } = await import("../src/template.js");
 const { explain, wrap } = await import("../src/aws.js");
 const { Tailscale } = await import("../src/tailscale.js");
+const { askAll, safeLink } = await import("../src/ask.js");
+const { describe, localTailscale } = await import("../src/local.js");
 const { uninstall } = await import("../src/cli.js");
 
 export function fakeCloud(over = {}) {
@@ -17,12 +19,14 @@ export function fakeCloud(over = {}) {
   return { log, secrets: {},
     async stack() { return this.made ? { id: "arn:x", status: "CREATE_COMPLETE", out: {} } : null; },
     async createStack() { log.push("create"); this.made = true; },
-    async waitStack() { return { out: { InstanceId: "i-1", DataVolumeId: "vol-1" } }; },
+    async waitStack() { return { out: { InstanceId: "i-1", DataVolumeId: "vol-1", BedrockRole: "arn:role" } }; },
     async machine() { return { state: "running" }; }, async waitReachable() {}, async start() { log.push("start"); }, async stop() { log.push("stop"); }, async waitMachine() {},
     async putSecret(_, n, v) { this.secrets[n] = v; }, async dropSecrets() { log.push("drop"); this.secrets = {}; },
     async deleteStack() { log.push("delete"); }, async snapshots() { return [{ SnapshotId: "snap-1" }]; }, async deleteSnapshot(s) { log.push(s); },
     async run(_, title, script) {
       log.push(title); (this.scripts ||= []).push(script);
+      if (title === "look at sign-ins") return [...script.matchAll(/echo "(\w+) /g)].map(([, id]) => `${id} ${JSON.stringify(this.asks?.(id) || { state: "done" })}`).join("\n");
+      if (title === "Bedrock") return "Bedrock: us.amazon.ergo-1.0 answered\n";
       if (title === "join Tailscale") return 'hi\nRESULT {"node":"n1","host":"meinstack.tail1.ts.net"}\n';
       if (title === "pairing link") return "Pair: https://meinstack.tail1.ts.net/pair#token=abc123\n";
       return title === "start T3" ? "Claude: key saved\nT3 answers\n" : "";
@@ -36,10 +40,41 @@ test("a full setup runs every step, saves no key and gives a link", async () => 
   const r = await install({ cloud, tailscale: ts, choices, on: (i, s) => states.push(i + s), remember: async (b) => saved.push(JSON.stringify(b)) });
   assert.equal(r.link, "https://meinstack.tail1.ts.net/pair#token=abc123");
   assert.match(r.qr, /<svg/);
-  for (const [id] of STEPS) assert.ok(states.includes(id + "done"), id);
+  for (const [id] of STEPS) assert.ok(states.includes(id + "done") || (["bedrock", "signin"].includes(id) && states.includes(id + "skip")), id);
   assert.equal(ts.kept, "n1");
   assert.ok(!saved.join().includes("SECRET") && !cloud.scripts.join().includes("SECRET") && !cloud.scripts.join().includes("tskey"));
-  assert.deepEqual(JSON.parse(saved.at(-1)), { name: "meinstack", region: "us-west-2", profile: "p", instance: "i-1", volume: "vol-1", host: "meinstack.tail1.ts.net" });
+  assert.deepEqual(JSON.parse(saved.at(-1)), { name: "meinstack", region: "us-west-2", profile: "p", instance: "i-1", volume: "vol-1", bedrockRole: "arn:role", host: "meinstack.tail1.ts.net", expires: null });
+});
+test("without a token the owner adds the machine, and each chosen agent is set up", async () => {
+  const cloud = fakeCloud(), details = {}, cards = [], secrets = [];
+  const put = cloud.putSecret; cloud.putSecret = function (s, n, v) { secrets.push([n, v]); return put.call(this, s, n, v); };
+  await install({ cloud, tailscale: null, cards, every: 1, remember: async () => {}, on: (i, s, d) => { details[i] = d; },
+    choices: { ...choices, plans: ["claude", "mistral"], bedrock: true, keys: { openrouter: "sk-or-1" } } });
+  assert.deepEqual(cards.map((c) => c.id + c.state), ["tailscaledone", "httpsdone", "claudedone", "mistraldone"]);
+  assert.deepEqual(secrets, [["agents", JSON.stringify({ keys: { openrouter: "sk-or-1" }, agents: ["opencode", "mistral"] })]]);
+  const tools = cloud.scripts[cloud.log.filter((x) => !["create"].includes(x)).indexOf("tools")];
+  assert.match(tools, /WITH_OPENCODE='1'\nexport WITH_MISTRAL='1'/);
+  assert.match(details.bedrock, /answered/);
+});
+test("sign-ins: paste goes by secret, retry and skip work, Tailscale can't be skipped, odd links are refused", async () => {
+  const cloud = fakeCloud(), cards = [], actions = []; let round = 0, pasted = false;
+  const put = cloud.putSecret; cloud.putSecret = function (s, n, v) { pasted = v; return put.call(this, s, n, v); };
+  cloud.asks = (id) => {
+    if (id === "claude") return pasted ? { state: "done" } : { state: "waiting", url: "https://claude.ai/oauth?x", paste: true };
+    if (id === "codex") return { state: "failed", message: "no" };
+    return round > 3 ? { state: "done" } : { state: "waiting", url: "https://evil.test/a" };
+  };
+  const look = cloud.run; cloud.run = function (...a) { if (a[1] === "look at sign-ins" && ++round === 2) actions.push({ id: "tailscale", do: "skip" }, { id: "codex", do: "retry" }, { id: "claude", do: "paste", code: "CODE#1" }); if (round === 3) actions.push({ id: "codex", do: "skip" });
+    if (a[1] === "look at sign-ins" && round === 2) assert.equal(cards.find((c) => c.id === "tailscale").url, null); return look.apply(this, a); };
+  const r = await askAll({ cloud, box: { name: "m", instance: "i" }, region: "r", ids: ["tailscale", "claude", "codex"], cards, actions, every: 1 });
+  assert.deepEqual(r, { claude: "done", codex: "skipped", tailscale: "done" });
+  assert.equal(pasted, "CODE#1"); assert.ok(!cloud.scripts.join().includes("CODE#1")); assert.ok(cloud.log.includes("retry sign-in"));
+  assert.equal(safeLink("codex", "https://auth.openai.com@evil.test/"), null); assert.equal(safeLink("github", "http://github.com/x"), null);
+});
+test("Tailscale on this computer", async () => {
+  assert.deepEqual(await localTailscale(async () => null), { installed: false, on: false });
+  assert.deepEqual(describe({ BackendState: "Running", Self: { UserID: 1 }, User: { 1: { LoginName: "me" } } }), { installed: true, on: true, who: "me" });
+  assert.equal(describe({ BackendState: "Stopped" }).on, false);
 });
 test("a failure names its step, clears the secrets, and the next run does not create twice", async () => {
   const cloud = fakeCloud(); const good = cloud.run; let broken = true;
