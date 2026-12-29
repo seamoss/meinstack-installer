@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { setupServer } from "../src/server.js";
+import { progress } from "../src/progress.js";
 
 const size = (type, problem = null) => ({ type, cpus: 4, memory: 16, usd: 0.2, exact: true, zones: ["us-west-2b"], problem });
 function deps(over = {}) {
@@ -76,4 +77,12 @@ test("sign-in answers are checked and passed on", async () => {
     assert.deepEqual(given.actions, [{ id: "claude", do: "paste", code: "abcdefgh#1" }]);
     assert.deepEqual((await s.call("local"))[1], { installed: true, on: true, who: "me", reaches: false });
   } finally { s.close(); }
+});
+test("the bar only moves forward, ignores skipped steps, and is full only at the end", () => {
+  const at = (...states) => progress(["stack", "tools", "phone", "pair"].map((id, i) => ({ id, state: states[i], started: 1 })), 60_000);
+  assert.equal(at("wait", "wait", "wait", "wait"), 0); assert.equal(at("done", "done", "skip", "done"), 1); assert.equal(at("skip", "skip", "skip", "skip"), 0);
+  const order = [at("run", "wait", "wait", "wait"), at("done", "wait", "wait", "wait"), at("done", "run", "wait", "wait"), at("done", "done", "run", "wait"), at("done", "done", "done", "run")];
+  assert.deepEqual(order, order.toSorted((a, b) => a - b)); assert.ok(order[0] > 0 && order.at(-1) < 1);
+  assert.equal(progress([{ id: "signin", state: "run", started: 1 }], 9e6), 0, "waiting for the owner is not progress");
+  assert.ok(progress([{ id: "tools", state: "run", started: 1 }], 9e9) <= 0.95, "a slow step never looks finished");
 });
