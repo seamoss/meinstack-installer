@@ -64,6 +64,28 @@ export function template() {
           }],
         },
       },
+      BedrockRole: {
+        // Calls models and nothing else. Agents get its one-hour keys only if the owner turns Bedrock on (host/bedrock.sh).
+        Type: "AWS::IAM::Role",
+        Properties: {
+          AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "sts:AssumeRole", Principal: { AWS: att("HostRole", "Arn") } }] },
+          Policies: [{
+            PolicyName: "call-models",
+            PolicyDocument: {
+              Version: "2012-10-17",
+              Statement: [
+                { Effect: "Allow", Action: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+                  Resource: ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", sub("arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*")] },
+                { Effect: "Allow", Action: "bedrock-mantle:CreateInference", Resource: sub("arn:aws:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/default") },
+              ],
+            },
+          }],
+        },
+      },
+      HostMayUseBedrockRole: {
+        Type: "AWS::IAM::Policy",
+        Properties: { PolicyName: "use-bedrock-role", Roles: [ref("HostRole")], PolicyDocument: { Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "sts:AssumeRole", Resource: att("BedrockRole", "Arn") }] } },
+      },
       HostProfile: { Type: "AWS::IAM::InstanceProfile", Properties: { Roles: [ref("HostRole")] } },
       DataDisk: {
         // Projects, T3's history and logins. Deleting the stack keeps a last copy as a snapshot.
@@ -114,6 +136,6 @@ export function template() {
         },
       },
     },
-    Outputs: { InstanceId: { Value: ref("Host") }, DataVolumeId: { Value: ref("DataDisk") } },
+    Outputs: { BedrockRole: { Value: att("BedrockRole", "Arn") }, InstanceId: { Value: ref("Host") }, DataVolumeId: { Value: ref("DataDisk") } },
   };
 }

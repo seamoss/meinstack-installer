@@ -19,7 +19,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test && cd host && python3 -m unittest test_agent_guard test_workstation_update test_agent_keys"
+    "test": "node --test && cd host && python3 -m unittest test_agent_guard test_workstation_update test_agent_keys test_ask test_opencode_config"
   },
   "dependencies": {
     "@aws-sdk/client-cloudformation": "^3.1199.0",

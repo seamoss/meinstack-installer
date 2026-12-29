@@ -176,7 +176,7 @@ export class Cloud {
     return this.ssm.send(new SSM.PutParameterCommand({ Name: `${secretPath(stack)}/${name}`, Value: value, Type: "SecureString", Overwrite: true }));
   }
   async dropSecrets(stack) {
-    await this.ssm.send(new SSM.DeleteParametersCommand({ Names: ["tailscale", "agents"].map((n) => `${secretPath(stack)}/${n}`) }));
+    await this.ssm.send(new SSM.DeleteParametersCommand({ Names: ["tailscale", "agents", "claude-code"].map((n) => `${secretPath(stack)}/${n}`) }));
   }
 
   async machine(id) {
@@ -209,14 +209,14 @@ export class Cloud {
   }
 
   /** Runs a script as root on the machine and returns what it printed. */
-  async run(id, title, script, seconds = 600) {
+  async run(id, title, script, seconds = 600, every = 2500) {
     const packed = gzipSync(script).toString("base64");
     const { Command } = await this.ssm.send(new SSM.SendCommandCommand({
       InstanceIds: [id], DocumentName: "AWS-RunShellScript", Comment: `MeinStack: ${title}`.slice(0, 100), TimeoutSeconds: 60,
       Parameters: { commands: [wrap(packed)], executionTimeout: [String(seconds)] },
     }));
     for (const end = Date.now() + (seconds + 90) * 1000; Date.now() < end;) {
-      await sleep(2500);
+      await sleep(every);
       const r = await this.ssm.send(new SSM.GetCommandInvocationCommand({ CommandId: Command.CommandId, InstanceId: id })).catch((e) => {
         if (e.name === "InvocationDoesNotExist") return { Status: "Pending" };
         throw e;

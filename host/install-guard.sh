@@ -3,8 +3,8 @@
 set -euo pipefail
 L=/usr/local/lib/meinstack
 install -m 755 "$L/ws-lease" /usr/local/bin/ws-lease
-# Claude and Codex each read their own notes file. One that already exists is left alone.
-for f in .claude/CLAUDE.md .codex/AGENTS.md; do
+# Each agent reads its own notes file. One that already exists is left alone.
+for f in .claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md .vibe/AGENTS.md; do
   runuser -u agent -- sh -c 'mkdir -p "$(dirname "$1")"; [ -e "$1" ] || ln -s "$2" "$1"' _ "/home/agent/$f" "$L/agent-notes.md"
 done
 # How long to wait is the IdleStop tag on the machine. Without that tag it would never stop by itself.

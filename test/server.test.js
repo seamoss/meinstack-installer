@@ -5,10 +5,10 @@ import { setupServer } from "../src/server.js";
 
 const size = (type, problem = null) => ({ type, cpus: 4, memory: 16, usd: 0.2, exact: true, zones: ["us-west-2b"], problem });
 function deps(over = {}) {
-  return { seen: {}, profiles: async () => ["work"], saveProfile: async () => {}, config: { load: async () => null }, pair: async () => ({ link: "l" }),
+  return { seen: {}, profiles: async () => ["work"], saveProfile: async () => {}, config: { load: async () => null }, pair: async () => ({ link: "l" }), localTailscale: async () => ({ installed: true, on: true, who: "me" }), reaches: async () => true,
     cloud: () => ({ identity: async () => ({ account: "1", name: "me" }), mayCreate: async () => {}, sizes: async () => [size("m7i.xlarge"), size("m7i.2xlarge", "Needs a paid AWS plan")] }),
     tailscale: () => ({ check: async () => ({ needs: [] }) }),
-    async install(o) { this.seen.choices = o.choices; o.on("tailnet", "done"); return { link: "l", qr: "<svg/>" }; }, ...over };
+    async install(o) { this.seen.choices = o.choices; o.on("join", "done"); return { link: "l", qr: "<svg/>", expires: "2027-06-27" }; }, ...over };
 }
 async function start(d) {
   const app = setupServer(d), url = await app.listen(), [base, secret] = url.split("/#");
@@ -36,7 +36,8 @@ test("steps are checked in order, and choices are passed on", async () => {
     assert.match((await s.call("aws", { profile: "nope" }))[1].error, /list/);
     assert.match((await s.call("aws", { accessKeyId: "x" }))[1].error, /AKIA/);
     assert.equal((await s.call("aws", { profile: "work" }))[0], 200);
-    assert.match((await s.call("launch", go))[1].error, /Tailscale first/);
+    assert.deepEqual((await s.call("tailscale", { token: "" }))[1], { needs: [] });
+    assert.match((await s.call("launch", { ...go, plans: ["openrouter"] }))[1].error, /no plan/);
     assert.match((await s.call("tailscale", { token: "tskey-auth-abcdefghijk" }))[1].error, /join key/);
     assert.equal((await s.call("tailscale", { token: "tskey-api-abcdefghijk" }))[0], 200);
     assert.match((await s.call("launch", { ...go, size: "m7i.2xlarge" }))[1].error, /paid/);
@@ -46,6 +47,8 @@ test("steps are checked in order, and choices are passed on", async () => {
     assert.equal(d.seen.choices.keys.claude, "sk-ant-oat01-abcdefgh"); assert.equal(d.seen.choices.zone, "us-west-2b");
     await new Promise((r) => setTimeout(r, 20));
     assert.equal((await s.call("progress"))[1].result.link, "l");
+    d.config.load = async () => ({ host: "h" }); await s.call("pair");
+    assert.equal((await s.call("progress"))[1].result.expires, "2027-06-27", "a new link keeps the Tailscale date");
   } finally { s.close(); }
 });
 test("a failed step is shown and can be tried again", async () => {
@@ -57,5 +60,20 @@ test("a failed step is shown and can be tried again", async () => {
     await s.call("launch", go); await new Promise((r) => setTimeout(r, 20));
     const [, p] = await s.call("progress"); assert.equal(p.error, "broke"); assert.equal(p.steps.find((x) => x.id === "tools").state, "fail");
     assert.equal((await s.call("launch", go))[0], 200);
+  } finally { s.close(); }
+});
+test("sign-in answers are checked and passed on", async () => {
+  let given; const s = await start(deps({ install(o) { given = o; o.cards.push({ id: "claude", state: "waiting", skip: true }, { id: "tailscale", state: "waiting", skip: false }); return new Promise(() => {}); } }));
+  try {
+    await s.call("aws", { profile: "work" });
+    await s.call("launch", { size: "m7i.xlarge", disk: 100, idle: "60", plans: ["claude"], bedrock: true, keys: { claude: "ignored-because-plan" } });
+    assert.deepEqual([given.choices.plans, given.choices.keys, given.choices.bedrock, given.tailscale], [["claude"], {}, true, null]);
+    assert.equal((await s.call("progress"))[1].cards.length, 2);
+    assert.match((await s.call("answer", { id: "tailscale", do: "skip" }))[1].error, /needed/);
+    assert.match((await s.call("answer", { id: "claude", do: "paste", code: "a b" }))[1].error, /whole code/);
+    assert.match((await s.call("answer", { id: "nope", do: "skip" }))[1].error, /over/);
+    assert.equal((await s.call("answer", { id: "claude", do: "paste", code: "abcdefgh#1" }))[0], 200);
+    assert.deepEqual(given.actions, [{ id: "claude", do: "paste", code: "abcdefgh#1" }]);
+    assert.deepEqual((await s.call("local"))[1], { installed: true, on: true, who: "me", reaches: false });
   } finally { s.close(); }
 });

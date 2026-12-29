@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs as root on the workstation. Installs rootless Docker, Node, Claude Code, Codex, GitHub CLI and
 # T3 Code at pinned versions, checked by checksum. Safe to run again. workstation_update.py keeps
-# Docker, Claude Code, Codex, GitHub CLI and T3 current afterwards, so a newer version is kept.
+# Docker, Claude Code, Codex, OpenCode, GitHub CLI and T3 current afterwards, so a newer version is kept.
+# WITH_OPENCODE=1 and WITH_MISTRAL=1 add those two.
 set -euo pipefail
 DOCKER=5:29.10.2-1~ubuntu.24.04~noble
 NODE=24.24.0
@@ -9,6 +10,10 @@ NODE_SHA=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
 CLAUDE=2.1.358
 CODEX=0.180.0
 PNPM=12.31.0
+OPENCODE=2.6.7
+OPENCODE_SHA512=4pfpm0qmYurFPWJe30ev/hw6BTub0mgdLkBgqukTsQxwOh/DIF0erJsB0mSbT6VSMJS8i/ZyHlMOQVAvSfbvRA==
+VIBE=3.2.8  # Mistral's agent, put where T3 keeps it
+VIBE_SHA=4a07c2ac9741ba27055e121c6d52bc4786944f114f3b75e4092f856d36b8283e
 GH=2.108.0
 GH_SHA=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
 T3=0.1.18
@@ -51,6 +56,26 @@ install_gh() {
   install -m 755 "$W/gh_${GH}_linux_amd64/bin/gh" /usr/local/bin/gh
 }
 
+install_opencode() {
+  [ "${WITH_OPENCODE:-}" = 1 ] || return 0
+  at_least "$(opencode --version 2>/dev/null | sed 's/^opencode v//')" "$OPENCODE" && return
+  curl -fsSL "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-$OPENCODE.tgz" -o "$W/oc.tgz"
+  [ "$(openssl dgst -sha512 -binary "$W/oc.tgz" | base64 -w0)" = "$OPENCODE_SHA512" ] || { echo "OpenCode's download does not match its checksum" >&2; return 1; }
+  mkdir -p "$W/oc"; tar -xzf "$W/oc.tgz" -C "$W/oc" --no-same-owner package/bin/opencode
+  install -m 755 "$W/oc/package/bin/opencode" /usr/local/bin/opencode
+}
+
+install_vibe() {
+  [ "${WITH_MISTRAL:-}" = 1 ] || return 0
+  local to=/home/agent/.t3/tools/mistral-vibe/$VIBE/linux-x86_64
+  [ -x "$to/vibe-acp" ] && return
+  curl -fsSL "https://github.com/mistralai/mistral-vibe/releases/download/v$VIBE/vibe-acp-linux-x86_64-$VIBE.tar.gz" -o "$W/vibe.tgz"
+  echo "$VIBE_SHA  $W/vibe.tgz" | sha256sum -c -
+  as_agent mkdir -p "$to"
+  as_agent tar -xzf "$W/vibe.tgz" -C "$to"
+  as_agent "$to/vibe-acp" --version
+}
+
 fetch_t3() {
   at_least "$(as_agent t3 --version 2>/dev/null | sed 's/^t3 v//')" "$T3" && return
   curl -fsSL "https://raw.githubusercontent.com/pingdotgg/t3code/$T3_COMMIT/scripts/install.sh" -o "$W/t3-install.sh"
@@ -86,7 +111,7 @@ run_all() {
   return "$bad"
 }
 install_packages > "$W/packages.log" 2>&1 & packages=$!
-run_all install_node_tools install_gh fetch_t3
+run_all install_node_tools install_gh install_opencode install_vibe fetch_t3
 wait "$packages" || { tail -25 "$W/packages.log" >&2; exit 1; }
 
 # --- Docker, running as the agent

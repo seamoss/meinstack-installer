@@ -3,20 +3,22 @@ import { readFileSync } from "node:fs";
 import QRCode from "qrcode";
 import { secretPath } from "./template.js";
 import * as config from "./config.js";
+import { askAll } from "./ask.js";
 
 const HOST = new URL("../host/", import.meta.url);
 const read = (f) => readFileSync(new URL(f, HOST), "utf8");
 const LIB = "/usr/local/lib/meinstack";
-const FILES = ["agent_guard.py", "workstation_update.py", "take_secret.py", "agent_keys.py", "agent-notes.md", "ws-lease"];
+const FILES = ["agent_guard.py", "workstation_update.py", "take_secret.py", "agent_keys.py", "ask.py", "role_creds.py", "opencode_config.py", "agent-notes.md", "ws-lease"];
 
 export const STEPS = [
-  ["tailnet", "Get Tailscale ready"],
   ["stack", "Create the machine in AWS"],
   ["boot", "First start"],
   ["join", "Join your private network"],
   ["tools", "Install T3, Docker and the agents"],
   ["t3", "Start T3"],
   ["guard", "Turn on the idle guard"],
+  ["bedrock", "Connect Bedrock models"],
+  ["signin", "Sign in your agents"],
   ["pair", "Make your pairing link"],
 ];
 
@@ -38,18 +40,24 @@ export async function pair(cloud, box) {
   const out = await cloud.run(box.instance, "pairing link", PAIR(box.host), 60);
   const link = /https:\/\/\S+\/pair#token=[^\s"']+/.exec(out)?.[0];
   if (!link) throw new Error("T3 did not give a pairing link. Try again, or run `meinstack pair`.");
-  return { link, qr: await QRCode.toString(link, { type: "svg", margin: 1, color: { dark: "#040608", light: "#e9f2f6" } }), expires: Date.now() + 15 * 60_000 };
+  return { link, qr: await QRCode.toString(link, { type: "svg", margin: 1, color: { dark: "#040608", light: "#e9f2f6" } }) };
 }
 
 /**
- * choices: {name, region, login: {profile}, size, zone, disk, idle, email, budget, keys: {claude, codex, github}}
- * on(step, state, detail): state is "run", "done" or "fail"
+ * choices: {name, region, login: {profile}, size, zone, disk, idle, email, budget,
+ *   keys: {claude, codex, mistral, openrouter, github}, plans: ["claude", ...] to sign in by link, bedrock: true}
+ * tailscale: only when the owner gave a token; without one they add the machine by pressing a link.
+ * on(step, state, detail): state is "run", "done", "skip" or "fail"
  */
-export async function install({ cloud, tailscale, choices, on, remember = config.save }) {
-  const { name, keys = {} } = choices;
+export async function install({ cloud, tailscale, choices, on, cards = [], actions = [], remember = config.save, every }) {
+  const { name, keys = {}, bedrock = false, signedIn = new Set() } = choices;
+  const plans = (choices.plans || []).filter((p) => !signedIn.has(p)); // done before a later step failed
   const given = Object.fromEntries(Object.entries(keys).filter(([, v]) => v));
   const vars = { REGION: choices.region, PREFIX: secretPath(name) };
   const box = { name, region: choices.region, profile: choices.login?.profile || null };
+  const wants = (agent) => choices.plans?.includes(agent) || !!given[agent];
+  const agents = [...(bedrock || given.openrouter ? ["opencode"] : []), ...(wants("mistral") ? ["mistral"] : [])];
+  const ask = (ids) => askAll({ cloud, box, region: choices.region, ids, cards, actions, every });
   let at;
   const step = async (id, work) => {
     at = id;
@@ -58,7 +66,6 @@ export async function install({ cloud, tailscale, choices, on, remember = config
     on(id, "done", typeof detail === "string" ? detail : undefined);
   };
   try {
-    await step("tailnet", () => tailscale.prepare());
     await step("stack", async (say) => {
       const old = await cloud.stack(name);
       if (old && !/^CREATE_(COMPLETE|IN_PROGRESS)$/.test(old.status)) throw new Error(`AWS already has a stack called "${name}" that is not healthy (${old.status}). Remove it with \`meinstack uninstall\`, then try again.`);
@@ -67,6 +74,7 @@ export async function install({ cloud, tailscale, choices, on, remember = config
       const done = await cloud.waitStack(name, "CREATE_COMPLETE", (n, of) => say(`${n} of ${of} parts`));
       box.instance = done.out.InstanceId;
       box.volume = done.out.DataVolumeId;
+      box.bedrockRole = done.out.BedrockRole;
       await remember(box);
     });
     await step("boot", async () => {
@@ -77,25 +85,44 @@ export async function install({ cloud, tailscale, choices, on, remember = config
       await cloud.run(box.instance, "files", filesScript(), 60);
     });
     await step("join", async () => {
-      await cloud.putSecret(name, "tailscale", await tailscale.joinKey());
-      const out = await cloud.run(box.instance, "join Tailscale", withVars({ ...vars, HOSTNAME_WANTED: name }, read("join-tailnet.sh")), 180);
+      if (tailscale) {
+        await tailscale.prepare();
+        await cloud.putSecret(name, "tailscale", await tailscale.joinKey());
+      } else await ask(["tailscale"]);
+      const out = await cloud.run(box.instance, "join Tailscale", withVars({ ...vars, HOSTNAME_WANTED: name, WITH_KEY: tailscale ? 1 : 0 }, read("join-tailnet.sh")), 180);
       const me = JSON.parse(/^RESULT (.*)$/m.exec(out)[1]);
       box.host = me.host;
+      box.expires = tailscale ? null : me.expires || null; // Tailscale's own reminder to sign in again
       await remember(box);
-      await tailscale.keepForever(me.node);
+      if (tailscale) await tailscale.keepForever(me.node);
+      await ask(["https"]);
       return me.host;
     });
-    await step("tools", () => cloud.run(box.instance, "tools", read("install-tools.sh"), 1200).then(() => undefined));
+    await step("tools", () => cloud.run(box.instance, "tools", withVars({ WITH_OPENCODE: agents.includes("opencode") ? 1 : 0, WITH_MISTRAL: agents.includes("mistral") ? 1 : 0 }, read("install-tools.sh")), 1200).then(() => undefined));
     await step("t3", async () => {
-      const any = Object.keys(given).length > 0;
-      if (any) await cloud.putSecret(name, "agents", JSON.stringify(given));
+      const any = Object.keys(given).length + agents.length > 0;
+      if (any) await cloud.putSecret(name, "agents", JSON.stringify({ keys: given, agents }));
       const out = await cloud.run(box.instance, "start T3", withVars({ ...vars, HAS_KEYS: any ? 1 : 0 }, read("start-t3.sh")), 420);
-      return out.split("\n").filter((l) => /^(Claude|Codex|GitHub):/.test(l)).join(". ") || undefined;
+      return out.split("\n").filter((l) => /^(Claude|Codex|Mistral|OpenRouter|GitHub):/.test(l)).join(". ") || undefined;
     });
     await step("guard", () => cloud.run(box.instance, "idle guard", read("install-guard.sh"), 180).then(() => undefined));
+    if (!bedrock) on("bedrock", "skip");
+    else await step("bedrock", async () => {
+      const out = await cloud.run(box.instance, "Bedrock", withVars({ REGION: choices.region, BEDROCK_ROLE: box.bedrockRole }, read("bedrock.sh")), 420);
+      return /^Bedrock: (.*)$/m.exec(out)?.[1];
+    });
+    if (!plans.length) on("signin", "skip");
+    else await step("signin", async () => {
+      const done = await ask(plans);
+      // So T3 notices who is signed in now.
+      await cloud.run(box.instance, "restart T3", "runuser -u agent -- env XDG_RUNTIME_DIR=/run/user/2000 systemctl --user restart t3code.service; sleep 6", 60);
+      for (const p of plans) if (done[p] === "done") signedIn.add(p);
+      const left = plans.filter((p) => done[p] !== "done").length;
+      return left ? `${left} skipped` : undefined;
+    });
     let link;
     await step("pair", async () => { link = await pair(cloud, box); });
-    return { ...link, url: "https://" + box.host };
+    return { ...link, host: box.host, expires: box.expires };
   } catch (e) {
     e.step = at;
     throw e;

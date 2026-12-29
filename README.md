@@ -1,6 +1,6 @@
 # MeinStack
 
-Your own AWS workstation for coding agents. It runs [T3 Code](https://t3.codes) with Claude and Codex, you reach it over Tailscale, and it turns itself off when nothing is running.
+Your own AWS workstation for coding agents. It runs [T3 Code](https://t3.codes) with the agents you choose, you reach it over Tailscale, and it turns itself off when nothing is running.
 
 **Not ready to share yet:** it has not been through a full install on a real AWS account.
 
@@ -12,9 +12,21 @@ You need Node 20 or newer, an AWS account with an administrator login, and a Tai
 npx github:seamoss/meinstack-installer
 ```
 
-A setup page opens in your browser. It asks for AWS, Tailscale, your agents' keys (optional) and a size, then you hold the button to launch. At the end you get a link that opens T3.
+A setup page opens in your browser. It asks for AWS, your agents and a size, then you hold the button to launch. While it builds, it shows you a button for each thing only you can do: add the machine to Tailscale, and sign your agents in. At the end you get a link that opens T3.
 
 If it stops halfway, press **Try again**, or run it again: it carries on from where it was.
+
+## Choose your agents
+
+| Agent | Your plan | API key |
+|---|---|---|
+| Claude Code | Sign in with Claude | Anthropic key |
+| Codex | Sign in with ChatGPT | OpenAI key |
+| Mistral Vibe | Sign in with Mistral | Mistral key |
+| OpenCode with Bedrock | | No key: the machine gets its own AWS role, and AWS bills you per use |
+| OpenCode with OpenRouter | | OpenRouter key |
+
+Everything is optional, and you can skip a sign-in and do it later in T3. GitHub works the same way: sign in, or give it a token.
 
 ## After that
 
@@ -33,14 +45,17 @@ You pay AWS directly: the hourly price shown on the page while it is on, plus ab
 ## Where your keys go
 
 - **AWS:** stay on your computer. If you paste keys, you can save them as the AWS profile `meinstack`.
-- **Tailscale token:** used from your computer during setup, never saved. The machine gets a separate key that works once.
-- **Claude, Codex, GitHub:** sent encrypted through Parameter Store in your AWS account, which the machine empties once it has read them. They then sit in files on the machine, and **any agent there can read them**. Give GitHub a token for only the repos you want agents to reach.
+- **Tailscale:** you add the machine in your browser, so there is no key. If you would rather not press anything during launch, you can give a Tailscale API token instead. It is used from your computer and never saved.
+- **Plan sign-ins:** each agent's own sign-in, run on the machine. Your password never passes through the setup page.
+- **Agent keys and GitHub tokens:** sent encrypted through Parameter Store in your AWS account, which the machine empties once it has read them. Keys and sign-ins then sit in files on the machine, and **any agent there can read them**. Give GitHub a token for only the repos you want agents to reach.
 
 The setup page is served by your own computer, only to your own computer, and only to the tab it opened.
 
 ## What gets made
 
-One CloudFormation stack called `meinstack`: a network that accepts no connections, one Ubuntu machine, a data disk with daily backups kept for 7 days, and an optional budget email. In Tailscale it turns on MagicDNS and HTTPS certificates if they are off.
+One CloudFormation stack called `meinstack`: a network that accepts no connections, one Ubuntu machine, a data disk with daily backups kept for 7 days, a role that can only call Bedrock models, and an optional budget email. Tailscale needs MagicDNS and HTTPS certificates on; setup shows you where to press if they are off.
+
+A machine added in the browser has to sign in to Tailscale again after a while (usually 180 days). `meinstack status` shows the date. To stop that, choose **Disable key expiry** for it in Tailscale's machine list.
 
 HTTPS certificates put the machine's Tailscale name (like `meinstack.tail1234.ts.net`) in a public log, as with any certificate. Nobody outside your network can connect to it.
 

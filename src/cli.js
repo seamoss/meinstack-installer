@@ -83,6 +83,7 @@ export async function main(argv) {
   }
   if (!box.instance) throw new Error("The setup did not finish. Run `meinstack` to carry on.");
   const { state, type } = await cloud.machine(box.instance);
+  if (cmd === "status" && box.expires && state === "running") console.log(`Tailscale asks this machine to sign in again on ${box.expires.slice(0, 10)}. Run \`meinstack\` then, or turn key expiry off at https://login.tailscale.com/admin/machines.`);
   if (cmd === "status") return console.log(`${box.name}: ${state}, ${type}, ${box.region}${state === "running" && box.host ? `\nhttps://${box.host}` : ""}`);
   if (cmd === "start") {
     if (state !== "running") {
