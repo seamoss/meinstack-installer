@@ -68,6 +68,7 @@ export async function install({ cloud, tailscale, choices, on, cards = [], actio
     const detail = await work((d) => on(id, "run", d));
     on(id, "done", typeof detail === "string" ? detail : undefined);
   };
+  for (const [id, wanted] of [["bedrock", bedrock], ["signin", plans.length], ["phone", choices.phone]]) if (!wanted) on(id, "skip"); // first, so the list and the bar are right from the start
   try {
     await step("stack", async (say) => {
       const old = await cloud.stack(name);
@@ -109,13 +110,11 @@ export async function install({ cloud, tailscale, choices, on, cards = [], actio
       return out.split("\n").filter((l) => /^(Claude|Codex|Mistral|OpenRouter|GitHub):/.test(l)).join(". ") || undefined;
     });
     await step("guard", () => cloud.run(box.instance, "idle guard", read("install-guard.sh"), 180).then(() => undefined));
-    if (!bedrock) on("bedrock", "skip");
-    else await step("bedrock", async () => {
+    if (bedrock) await step("bedrock", async () => {
       const out = await cloud.run(box.instance, "Bedrock", withVars({ REGION: choices.region, BEDROCK_ROLE: box.bedrockRole }, read("bedrock.sh")), 420);
       return /^Bedrock: (.*)$/m.exec(out)?.[1];
     });
-    if (!plans.length) on("signin", "skip");
-    else await step("signin", async () => {
+    if (plans.length) await step("signin", async () => {
       const done = await ask(plans);
       // So T3 notices who is signed in now.
       await cloud.run(box.instance, "restart T3", "runuser -u agent -- env XDG_RUNTIME_DIR=/run/user/2000 systemctl --user restart t3code.service; sleep 6", 60);
@@ -124,8 +123,7 @@ export async function install({ cloud, tailscale, choices, on, cards = [], actio
       return left ? `${left} skipped` : undefined;
     });
     let page = null;
-    if (!choices.phone) on("phone", "skip");
-    else await step("phone", async () => { // the workstation is fine without it, so a failure here does not stop the setup
+    if (choices.phone) await step("phone", async () => { // the workstation is fine without it, so a failure here does not stop the setup
       try { page = await phone(cloud, box); } catch (e) { page = { error: explain(e) }; return "Didn't work"; }
       box.phone = page.url;
       await remember(box);

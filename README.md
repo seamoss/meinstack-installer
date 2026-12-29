@@ -2,7 +2,7 @@
 
 Your own AWS workstation for coding agents. It runs [T3 Code](https://t3.codes) with the agents you choose, you reach it over Tailscale, and it turns itself off when nothing is running.
 
-**Not ready to share yet:** it has not been through a full install on a real AWS account.
+**Early days:** it has been through one full install on a real AWS account.
 
 ## Set it up
 

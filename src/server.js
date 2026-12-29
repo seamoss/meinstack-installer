@@ -7,6 +7,7 @@ import { Tailscale } from "./tailscale.js";
 import { install, pair, STEPS } from "./install.js";
 import * as config from "./config.js";
 import { ASKS } from "./ask.js";
+import { progress as done } from "./progress.js";
 import { localTailscale, reaches } from "./local.js";
 
 const UI = new URL("../ui/", import.meta.url);
@@ -87,7 +88,7 @@ export function setupServer(deps = real) {
       deps.install({
         cloud, tailscale: s.tailscale, cards: job.cards, actions: job.actions,
         choices: { name: "meinstack", region: s.region, login: s.login, size: size.type, zone: size.zones[0], disk, idle: String(b.idle), email, keys, plans, bedrock: b.bedrock === true, phone: b.phone === true, signedIn: s.signedIn },
-        on(id, state, detail) { Object.assign(job.steps.find((x) => x.id === id), { state, detail }); },
+        on(id, state, detail) { const step = job.steps.find((x) => x.id === id); Object.assign(step, { state, detail, started: step.started || Date.now() }); },
       }).then((r) => { job.result = r; }, (e) => {
         job.error = explain(e);
         const at = job.steps.find((x) => x.id === e.step);
@@ -97,7 +98,7 @@ export function setupServer(deps = real) {
     },
     progress() {
       need(s.job, "Nothing is running.");
-      return { running: s.job.running, steps: s.job.steps, cards: s.job.cards.filter((c) => c.state !== "done" && c.state !== "skipped"), error: s.job.error, result: s.job.result };
+      return { running: s.job.running, steps: s.job.steps, done: done(s.job.steps), cards: s.job.cards.filter((c) => c.state !== "done" && c.state !== "skipped"), error: s.job.error, result: s.job.result };
     },
     async answer(b) {
       const card = s.job?.running && s.job.cards.findLast((c) => c.id === b.id);

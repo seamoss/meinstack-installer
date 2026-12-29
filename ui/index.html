@@ -40,6 +40,8 @@ details{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}summar
 .agent .top>div:first-child{flex:1 1 200px}.pills{display:flex;border:1px solid var(--line2)}.pills label{position:relative;cursor:pointer}.pills input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 .pills span{display:flex;align-items:center;min-height:44px;padding:0 14px;font:600 14px var(--display);color:var(--muted)}.pills label+label{border-left:1px solid var(--line2)}
 .pills :checked+span{background:var(--cyan);color:var(--void)}.pills :focus-visible+span{outline:2px solid var(--ink);outline-offset:-4px}.agent .key{margin-top:12px}
+#bar{height:14px;background:var(--line2);padding:1.5px;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%,0 50%)}#bar i{display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--cyan);transition:width 1.5s linear}
+#bar.need i{background:var(--amber)}#bar.fail i{background:var(--red)}#barsay{max-width:none;display:flex;justify-content:space-between;margin:8px 0 0;font-size:15px}
 #cards{display:grid;gap:12px;margin:18px 0}.card{border:1px solid var(--amber);background:rgb(255 194 75/6%);padding:16px}.card.starting{border-color:var(--line2);background:none}.card p{margin:4px 0 12px;font-size:15px}
 .card .code{font:400 26px var(--mono);letter-spacing:.08em;color:var(--ink);margin:0 0 12px}.card .bad{color:var(--red)}.card form{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.card form input{flex:1 1 200px;width:auto}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
@@ -132,7 +134,7 @@ h3{font:600 20px var(--display);border-top:1px solid var(--line);padding-top:18p
 <div id="ready"><h2>Ready to launch</h2><dl id="sum"></dl>
 <button id="hold" aria-describedby="holdhint">Hold to launch</button>
 <p class="mid" id="holdhint">Hold for a moment. AWS starts charging from here.</p></div>
-<div id="going" hidden><h2 id="gt">Launching</h2><p id="gp">This takes a while. Keep this page and the terminal open.</p><div id="cards" aria-live="polite"></div><ol id="list"></ol>
+<div id="going" hidden><h2 id="gt">Launching</h2><p id="gp">This takes a while. Keep this page and the terminal open.</p><div id="bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="barsay"></p><div id="cards" aria-live="polite"></div><ol id="list"></ol>
 <div class="row"><button class="go" id="retry" hidden>Try again from here</button></div></div>
 <div id="up" hidden><h2>You're up</h2><p id="upsay">Checking whether this computer can reach it...</p>
 <div class="row"><a id="open" class="go" target="_blank" rel="noreferrer">Open T3</a><a class="btn" id="upget" href="https://tailscale.com/download" target="_blank" rel="noreferrer" hidden>Get Tailscale</a><button id="again">New link</button></div>
@@ -217,6 +219,9 @@ function draw(j){$("ready").hidden=true;$("going").hidden=!!j.result;$("up").hid
   const need=cards(j);
   $("list").replaceChildren(...j.steps.filter(s=>s.state!=="skip").map(s=>{const li=el("li",null,need&&s.state==="run"?"need":s.state);li.append(el("span",s.title),el("small",s.detail||""));return li}));
   $("gt").textContent=j.error?"Setup stopped":need?"Over to you":"Launching";document.title=need?"Your turn: MeinStack":"Set up MeinStack";$("gp").textContent=j.error?(j.steps[0].state==="done"?"The machine is on and AWS is charging for it, and it won't turn itself off yet. Try again to carry on from here, or run meinstack uninstall in your terminal to remove it.":"You can try again from here."):need?"Your turn. Finish this in your browser and setup carries on by itself.":"This takes a while. Keep this page and the terminal open.";$("retry").hidden=!j.error;say(4,j.error);
+  const real=j.steps.filter(s=>s.state!=="skip"),n=Math.min(real.length,real.filter(s=>s.state==="done").length+1),pc=Math.floor(j.done*100);
+  $("bar").style.setProperty("--done",j.done);$("bar").className=j.error?"fail":need?"need":"";$("bar").setAttribute("aria-valuenow",pc);
+  $("barsay").replaceChildren(el("span",(j.error?"Stopped at step ":need?"Waiting for you at step ":"Step ")+n+" of "+real.length),el("span",pc+"%"));
   if(j.result)link(j.result)}
 const drawn={};
 function cards(j){const live=j.error||j.result?[]:j.cards,ids=live.map(c=>c.id);
