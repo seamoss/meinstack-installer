@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#040608"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MeinStack"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>MeinStack</title>
+<style>
+@font-face{font-family:"Chakra Petch";src:url(font.woff2) format("woff2");font-weight:600}
+:root{color-scheme:dark;--void:#040608;--plate:#090d11;--raised:#0f151b;--line:#2e404d;--ink:#e9f2f6;--muted:#9db0bb;--cyan:#2ee6ff;--violet:#b794ff;--amber:#ffc24b;--red:#ff4f70;--display:"Chakra Petch",sans-serif;--hex:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+*,*::before,*::after{box-sizing:border-box;border-radius:0}
+html{background:var(--void);color:var(--ink)}
+body{margin:0;min-height:100dvh;display:grid;font:17px/1.5 system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 70% 55% at 100% 0%,rgb(46 230 255/12%),transparent 70%),radial-gradient(ellipse 55% 45% at 0% 100%,rgb(139 92 246/10%),transparent 70%),
+url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16.2v32.3L28 64.7 0 48.5V16.2zM28 64.7v32.3' fill='none' stroke='%23fff' stroke-opacity='.04'/%3E%3C/svg%3E")}
+main{width:100%;max-width:440px;margin:auto;padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:grid;gap:18px;justify-items:stretch}
+h1,button,.btn,label,#hex,h2{font-family:var(--display);font-weight:600}
+h1{font-size:18px;letter-spacing:.2em;text-transform:uppercase;margin:0;text-align:center}
+h2{font-size:21px;line-height:1.2;margin:0}
+p{margin:0;color:var(--muted);text-align:center;text-wrap:balance}
+#hex{--p:0;--c:var(--line);justify-self:center;width:220px;height:246px;margin:14px 0 4px;padding:0;border:0;position:relative;isolation:isolate;display:grid;place-items:center;color:var(--ink);font-size:23px;letter-spacing:.03em;clip-path:var(--hex);background:conic-gradient(var(--cyan) calc(var(--p)*1turn),var(--c) 0);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#hex::before{content:"";position:absolute;inset:8px;z-index:-1;clip-path:inherit;background:color-mix(in srgb,var(--cyan) calc(var(--p)*100%),var(--raised))}
+#hex.lit{color:var(--void)}#hex:disabled{opacity:1}
+#hex.on{--c:var(--cyan)}#hex.on::before{background:color-mix(in srgb,var(--cyan) 14%,var(--raised))}
+#hex.busy{--c:var(--violet)}#hex.busy::before{background:color-mix(in srgb,var(--violet) 16%,var(--raised))}
+#hex.moving{background:conic-gradient(from var(--a),var(--cyan),var(--line) 60%)}#hex.moving{animation:turn 1.4s linear infinite}
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}@keyframes turn{to{--a:360deg}}
+button,.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 16px;border:1px solid var(--line);background:var(--plate);color:var(--ink);font-size:16px;letter-spacing:.03em;text-decoration:none;cursor:pointer}
+.go{background:var(--cyan);border-color:var(--cyan);color:var(--void)}.bad{border-color:var(--red);color:var(--red)}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.stack{display:grid;gap:12px}.keep{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line)}.keep button{border:0;min-height:48px}.keep button+button{border-left:1px solid var(--line)}
+.label{font:600 15px var(--display);color:var(--muted);margin:6px 0 -4px;text-align:left}
+label{display:block;margin-bottom:6px}input{width:100%;min-height:52px;padding:0 14px;border:1px solid var(--line);background:var(--void);color:var(--ink);font:18px ui-monospace,monospace}
+#ask{border:1px solid var(--amber);background:rgb(255 194 75/6%);padding:18px}#ask p{text-align:left;margin:0;overflow-wrap:anywhere}
+#say{color:var(--red)}#say:empty{display:none}.quiet{background:none;border:0;color:var(--muted);min-height:44px;font-size:15px}
+[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1 id="name">MeinStack</h1>
+<form id="door" class="stack" hidden><div><input type="text" autocomplete="username" value="meinstack" hidden readonly><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"></div>
+<button class="go">Sign in</button><p>Setup showed you this password. Lost it? Run <b>meinstack phone</b> on your computer for a new one.</p></form>
+<div id="room" class="stack" hidden>
+<button id="hex" aria-describedby="line"></button>
+<p id="line" aria-live="polite"></p>
+<div id="ask" class="stack" role="alertdialog" aria-labelledby="askh" hidden><h2 id="askh"></h2><p id="askp"></p><button id="yes" class="bad">Turn off now</button><button id="no">Leave it on</button></div>
+<div id="on" class="stack" hidden>
+<a id="open" class="btn go" target="_blank" rel="noreferrer">Open T3</a>
+<div class="label" id="keeps">Keep it on for</div>
+<div class="keep"><button data-h="1">1 hour</button><button data-h="2">2 hours</button><button data-h="4">4 hours</button></div>
+<button id="unkeep" hidden>Stop keeping it on</button>
+<button id="idle">Turn off once nothing is running</button>
+<button id="off">Turn off now</button>
+<p>T3 opens only when this device is on Tailscale.</p></div>
+<button id="out" class="quiet">Sign out</button></div>
+<p id="say" role="alert"></p>
+</main>
+<script>{
+const $=(id)=>document.getElementById(id),wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+let state=null,pressed=0,turn=0; // pressed: when we asked it to start, until AWS says so too
+class Out extends Error{}
+async function call(name,body){let r;try{r=await fetch("/api/"+name,body?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}:{})}catch{throw Error("No connection. Trying again.")}
+  const d=await r.json().catch(()=>({error:"Something went wrong. Try again."}));if(r.status===401&&name!=="sign-in")throw new Out(d.error);if(!r.ok)throw Object.assign(Error(d.error),d);return d}
+const time=(s)=>{const m=Math.max(1,Math.round(s/60));return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"")};
+const WHAT={processes:"programs: ",docker:"containers: ",sessions:"someone is connected",updates:"installing updates",packages:"installing software",leases:"held on by: ",bootstrap:"finishing setup"};
+const words=(b)=>!b.known?"can't check "+b.what:b.what==="t3"?b.detail:(WHAT[b.what]||b.what+": ")+(/: $/.test(WHAT[b.what]||": ")?b.detail:"");
+const work=(d)=>d.doing.busy.filter(b=>b.what!=="keep_warm").map(words).join(", ");
+function draw(d){state=d;$("door").hidden=true;$("room").hidden=false;$("name").textContent=d.name;
+  const s=d.state,starting=s==="pending"||(s==="stopped"&&pressed&&Date.now()-pressed<30000)||(s==="running"&&!d.doing&&d.on_for<240),on=s==="running"&&!starting,busy=on&&d.doing&&work(d);
+  if(s!=="stopped")pressed=0;
+  const h=$("hex");if(!from)h.textContent=starting?"Starting":on?(busy?"Working":"On"):s==="stopped"?"Hold to start":s==="stopping"||s==="shutting-down"?"Turning off":"Not there";
+  h.className=starting||s==="stopping"?"moving":busy?"busy":on?"on":h.classList.contains("lit")?"lit":"";h.disabled=s!=="stopped"||starting;
+  $("on").hidden=!on;$("open").href="https://"+d.host;if(!on)$("ask").hidden=true;
+  $("unkeep").hidden=!d.keep_until;$("keeps").textContent=d.keep_until?"Staying on until "+new Date(d.keep_until*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"Keep it on for";
+  $("idle").disabled=d.stopping_when_idle;$("idle").textContent=d.stopping_when_idle?"Will turn off once nothing is running":"Turn off once nothing is running";
+  $("line").textContent=starting?"This takes a minute or two.":s==="stopping"?"Your files are kept.":s==="stopped"?"It's off. Your files are kept.":!on?"AWS says it is "+s+".":!d.doing?"On for "+time(d.on_for)+". It hasn't said what it's doing.":busy?busy[0].toUpperCase()+busy.slice(1)+".":
+    "Nothing is running."+(d.keep_until?"":d.doing.off_in!=null?" Turns itself off in about "+time(d.doing.off_in)+".":" It won't turn itself off.")}
+const door=(why)=>{turn++;$("room").hidden=true;$("door").hidden=false;$("say").textContent=why||""};
+async function watch(){const me=++turn;for(;;){let d;try{d=await call("status")}catch(e){if(me!==turn)return;if(e instanceof Out)return door(state?e.message:"");$("say").textContent=e.message}
+    if(me!==turn)return;if(d){if($("say").dataset.keep!=="1")$("say").textContent="";draw(d)}
+    await wait(!d||$("hex").className==="moving"?4000:12000);while(document.hidden)await wait(500);if(me!==turn)return}}
+async function press(b,name,body={}){$("say").textContent="";$("say").dataset.keep="";if(b)b.disabled=true;try{await call(name,body);watch();return true}
+  catch(e){if(e instanceof Out)door(e.message);else if(e.confirm){const w=e.doing&&work(e);$("askh").textContent=!e.doing?"Can't check what's running":w?"Work is still running":"Turn it off?";$("askp").textContent=!e.doing?"Anything running now would stop. Your files are kept.":w?"This would stop: "+w+". Your files are kept.":"Nothing was running a moment ago. Your files are kept.";$("ask").hidden=false;$("no").focus()}
+    else{$("say").dataset.keep="1";$("say").textContent=e.message}}finally{if(b)b.disabled=false}}
+$("off").onclick=e=>press(e.target,"stop");$("no").onclick=()=>{$("ask").hidden=true};$("yes").onclick=e=>{press(e.target,"stop",{force:true}).then(()=>{$("ask").hidden=true})};
+$("idle").onclick=e=>press(e.target,"stop-when-idle");$("unkeep").onclick=e=>press(e.target,"keep",{hours:0});document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>press(b,"keep",{hours:+b.dataset.h}));
+$("out").onclick=async()=>{await press(null,"sign-out");state=null;door()};
+let from=0;const hold=$("hex");
+const frame=(t)=>{if(!from)return;const p=Math.min(1,Math.max(0,(t-from)/1500));hold.style.setProperty("--p",p);hold.classList.toggle("lit",p>.5);if(p<1)return requestAnimationFrame(frame);let_go();pressed=Date.now();draw(state);press(null,"start").then(ok=>{if(!ok){pressed=0;if(state)draw(state)}})};
+const down=()=>{if(!from&&!hold.disabled){from=performance.now();requestAnimationFrame(frame)}},let_go=()=>{from=0;hold.style.setProperty("--p",0);hold.classList.remove("lit")};
+hold.onpointerdown=down;hold.onpointerup=hold.onpointerleave=hold.onpointercancel=hold.onblur=let_go;hold.oncontextmenu=e=>e.preventDefault();
+hold.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)down()}};hold.onkeyup=let_go;
+async function enter(password){try{await call("sign-in",{password});$("pw").value="";$("say").textContent="";watch()}catch(e){door(e.message)}}
+$("door").onsubmit=e=>{e.preventDefault();enter($("pw").value)};
+const given=location.hash.slice(1);if(given){history.replaceState(null,"","/");enter(given)}else watch(); // the QR code from setup carries the password
+}</script>
+</body>
+</html>

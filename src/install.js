@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import QRCode from "qrcode";
 import { secretPath } from "./template.js";
 import * as config from "./config.js";
+import { explain } from "./aws.js";
 import { askAll } from "./ask.js";
+import { phone } from "./phone.js";
 
 const HOST = new URL("../host/", import.meta.url);
 const read = (f) => readFileSync(new URL(f, HOST), "utf8");
@@ -19,6 +21,7 @@ export const STEPS = [
   ["guard", "Turn on the idle guard"],
   ["bedrock", "Connect Bedrock models"],
   ["signin", "Sign in your agents"],
+  ["phone", "Make your phone page"],
   ["pair", "Make your pairing link"],
 ];
 
@@ -45,7 +48,7 @@ export async function pair(cloud, box) {
 
 /**
  * choices: {name, region, login: {profile}, size, zone, disk, idle, email, budget,
- *   keys: {claude, codex, mistral, openrouter, github}, plans: ["claude", ...] to sign in by link, bedrock: true}
+ *   keys: {claude, codex, mistral, openrouter, github}, plans: ["claude", ...] to sign in by link, bedrock: true, phone: true for a page that starts it from a phone}
  * tailscale: only when the owner gave a token; without one they add the machine by pressing a link.
  * on(step, state, detail): state is "run", "done", "skip" or "fail"
  */
@@ -120,9 +123,16 @@ export async function install({ cloud, tailscale, choices, on, cards = [], actio
       const left = plans.filter((p) => done[p] !== "done").length;
       return left ? `${left} skipped` : undefined;
     });
+    let page = null;
+    if (!choices.phone) on("phone", "skip");
+    else await step("phone", async () => { // the workstation is fine without it, so a failure here does not stop the setup
+      try { page = await phone(cloud, box); } catch (e) { page = { error: explain(e) }; return "Didn't work"; }
+      box.phone = page.url;
+      await remember(box);
+    });
     let link;
     await step("pair", async () => { link = await pair(cloud, box); });
-    return { ...link, host: box.host, expires: box.expires };
+    return { ...link, host: box.host, expires: box.expires, phone: page };
   } catch (e) {
     e.step = at;
     throw e;

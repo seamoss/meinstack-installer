@@ -36,7 +36,14 @@ Everything is optional, and you can skip a sign-in and do it later in T3. GitHub
 | `meinstack start` | Turn it on |
 | `meinstack stop` | Turn it off once nothing is running (`--now` for at once) |
 | `meinstack pair` | A new link for another device |
+| `meinstack phone` | Make the phone page, or give it a new password |
 | `meinstack uninstall` | Remove it all from AWS. Keeps a last snapshot of your disk unless you add `--delete-data` |
+
+## Turn it on from your phone
+
+Choose **Phone page** during setup, or run `meinstack phone` later. Scan the code it shows and your phone is signed in. The page starts the machine, says what it is doing, keeps it on for a few hours, and turns it off.
+
+It is a small function in your AWS account with a public web address and a password the installer makes. It can only see, start and stop this machine: it cannot run anything on it, open T3, or change when it turns itself off. Opening T3 still needs Tailscale on the phone. Use normally stays within AWS's free allowance. `meinstack phone` makes a new password and signs every device out.
 
 ## What it costs
 
@@ -53,7 +60,7 @@ The setup page is served by your own computer, only to your own computer, and on
 
 ## What gets made
 
-One CloudFormation stack called `meinstack`: a network that accepts no connections, one Ubuntu machine, a data disk with daily backups kept for 7 days, a role that can only call Bedrock models, and an optional budget email. Tailscale needs MagicDNS and HTTPS certificates on; setup shows you where to press if they are off.
+One CloudFormation stack called `meinstack` (and `meinstack-phone` if you want the phone page): a network that accepts no connections, one Ubuntu machine, a data disk with daily backups kept for 7 days, a role that can only call Bedrock models, and an optional budget email. Tailscale needs MagicDNS and HTTPS certificates on; setup shows you where to press if they are off.
 
 A machine added in the browser has to sign in to Tailscale again after a while (usually 180 days). `meinstack status` shows the date. To stop that, choose **Disable key expiry** for it in Tailscale's machine list.
 
@@ -61,7 +68,7 @@ HTTPS certificates put the machine's Tailscale name (like `meinstack.tail1234.ts
 
 ## Working on it
 
-`src/` runs on the owner's computer, `host/` on the machine, `ui/` is the setup page.
+`src/` runs on the owner's computer, `host/` on the machine, `ui/` is the setup page, `phone/` the phone page.
 
 ```bash
 npm install && npm test
