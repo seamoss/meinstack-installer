@@ -86,7 +86,7 @@ export function setupServer(deps = real) {
       const cloud = deps.cloud(s.login, s.region);
       deps.install({
         cloud, tailscale: s.tailscale, cards: job.cards, actions: job.actions,
-        choices: { name: "meinstack", region: s.region, login: s.login, size: size.type, zone: size.zones[0], disk, idle: String(b.idle), email, keys, plans, bedrock: b.bedrock === true, signedIn: s.signedIn },
+        choices: { name: "meinstack", region: s.region, login: s.login, size: size.type, zone: size.zones[0], disk, idle: String(b.idle), email, keys, plans, bedrock: b.bedrock === true, phone: b.phone === true, signedIn: s.signedIn },
         on(id, state, detail) { Object.assign(job.steps.find((x) => x.id === id), { state, detail }); },
       }).then((r) => { job.result = r; }, (e) => {
         job.error = explain(e);

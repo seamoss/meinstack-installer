@@ -147,6 +147,20 @@ export class Cloud {
     }));
   }
 
+  /** Makes a stack, or brings the one there up to date, and returns its outputs. */
+  async deployStack(name, body, params) {
+    let old = await this.stack(name);
+    for (; /IN_PROGRESS$/.test(old?.status); old = await this.stack(name)) await sleep(4000); // from a run that was cut off
+    const ask = { StackName: name, TemplateBody: JSON.stringify(body), Capabilities: ["CAPABILITY_IAM"], Tags: [{ Key: "CreatedBy", Value: "meinstack" }],
+      Parameters: Object.entries(params).map(([k, v]) => ({ ParameterKey: k, ParameterValue: String(v) })) };
+    await this.cf.send(old ? new CF.UpdateStackCommand(ask) : new CF.CreateStackCommand({ ...ask, OnFailure: "DELETE", TimeoutInMinutes: 15 }));
+    return (await this.waitStack(name, old ? "UPDATE_COMPLETE" : "CREATE_COMPLETE")).out;
+  }
+  /** AWS's own name for one part of a stack. */
+  async partOf(name, part) {
+    return (await this.cf.send(new CF.DescribeStackResourceCommand({ StackName: name, LogicalResourceId: part }))).StackResourceDetail.PhysicalResourceId;
+  }
+
   /** Waits for a stack to finish. On failure, says which part failed first and why. */
   async waitStack(name, wanted, say = () => {}) {
     const id = (await this.stack(name))?.id || name; // a deleted stack can only be looked up by ID

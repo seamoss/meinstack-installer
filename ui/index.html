@@ -65,7 +65,7 @@ clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic
 #list .done::before{background:var(--cyan)}#list .need{color:var(--amber)}#list .need::before{background:var(--amber)}#list .fail{color:var(--red)}#list .fail::before{background:var(--red)}
 #list small{font:400 13px var(--mono);color:var(--muted);text-align:right;overflow-wrap:anywhere}
 @keyframes pulse{to{opacity:.35;transform:scale(.8)}}
-#qr{width:220px;margin:18px auto}#qr img{display:block;width:100%}
+h3{font:600 20px var(--display);border-top:1px solid var(--line);padding-top:18px;margin:22px 0 0}#phone dl{margin-top:16px}#phone dd{font-family:var(--mono);color:var(--ink);user-select:all}.qr{width:220px;margin:18px auto}.qr img{display:block;width:100%}
 [hidden]{display:none!important}
 @media(max-width:600px){.hex{width:62px;height:70px;font-size:11px}#steps{gap:3px}.two,#sizes{grid-template-columns:1fr}section{padding:18px 14px}#list li{grid-template-columns:22px 1fr}#list small{grid-column:2;text-align:left}#list small:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -122,6 +122,8 @@ clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic
 <div class="f"><label class="n" for="disk">Disk for your projects</label><select id="disk"><option value="50">50 GB</option><option value="100" selected>100 GB</option><option value="200">200 GB</option><option value="500">500 GB</option></select></div>
 <div class="f"><label class="n" for="idle">Turn off by itself</label><select id="idle"><option value="30">After 30 idle minutes</option><option value="60" selected>After 1 idle hour</option><option value="120">After 2 idle hours</option><option value="off">Never, I'll do it</option></select></div>
 </div>
+<div class="agent f" id="phonepick"><div class="top"><div><b>Phone page</b><small>Turn it on and off from your phone. Makes a small web page in your AWS account, with a password. Usually costs nothing.</small></div>
+<div class="pills" role="radiogroup" aria-label="Phone page"><label><input type="radio" name="a-phone" value="no" checked><span>Not now</span></label><label><input type="radio" name="a-phone" value="on"><span>Turn on</span></label></div></div></div>
 <div class="f"><label class="n" for="email">Spending alerts</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"><p class="hint">Optional. AWS emails you when the account's spending this month reaches $60 and $100. It doesn't stop anything.</p></div>
 <button class="go" data-do="size">Continue</button><p class="say" role="alert"></p>
 </section>
@@ -134,7 +136,10 @@ clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic
 <div class="row"><button class="go" id="retry" hidden>Try again from here</button></div></div>
 <div id="up" hidden><h2>You're up</h2><p id="upsay">Checking whether this computer can reach it...</p>
 <div class="row"><a id="open" class="go" target="_blank" rel="noreferrer">Open T3</a><a class="btn" id="upget" href="https://tailscale.com/download" target="_blank" rel="noreferrer" hidden>Get Tailscale</a><button id="again">New link</button></div>
-<div id="qr"></div><p id="exp" class="hint">For your phone, install Tailscale there first. Each link works once, for 15 minutes, so if you opened T3 here, press New link before you scan.</p>
+<h3>T3 on your phone</h3><div id="qr" class="qr"></div><p id="exp" class="hint">For your phone, install Tailscale there first. Each link works once, for 15 minutes, so if you opened T3 here, press New link before you scan.</p>
+<div id="phone" hidden><h3>Turn it on from your phone</h3><div id="phoneok"><div id="phoneqr" class="qr"></div>
+<p class="hint">Scan this to sign your phone in, then add the page to your home screen. Anyone who scans it can turn the machine on and off, so keep it to yourself.</p>
+<dl><dt>Address</dt><dd id="phoneurl"></dd><dt>Password</dt><dd id="phonepw"></dd></dl><p class="hint">Save the password now. It isn't shown again; <code>meinstack phone</code> makes a new one.</p></div><p id="phonebad" class="warn" hidden></p></div>
 <p id="expire" class="hint" hidden></p>
 <p>From your terminal: <code>meinstack start</code>, <code>stop</code>, <code>status</code> and <code>uninstall</code>.</p></div>
 <p class="say" role="alert"></p>
@@ -166,7 +171,7 @@ function drawSizes(){const old=document.querySelector("[name=size]:checked")?.va
 const picked=()=>sizes.find(s=>s.type===document.querySelector("[name=size]:checked")?.value);
 function summary(){const s=picked(),disk=+$("disk").value,has=AGENTS.filter(a=>how2(a.id)!=="no");
   const rows=[["AWS account",who.account+", as "+who.name],["Region",REGIONS[region]||region],["Machine",s.cpus+" CPUs, "+s.memory+" GB, "+(s.exact?"":"about ")+usd(s.usd)+" an hour while on"],
-    ["Disks","about "+usd((disk+40)*.08)+" a month, also while off, plus daily backups"],["Turns off",$("idle").selectedOptions[0].text],["Agents",has.length?has.map(a=>a.name+({plan:" (you sign in)",key:" (key)"}[how2(a.id)]||"")).join(", "):"None yet; sign in later from T3"],["You'll be asked to",[$("ts").value.trim()?"":"add it to Tailscale",plans().length?"sign in "+plans().length+(plans().length>1?" accounts":" account"):""].filter(Boolean).join(", then ")||"do nothing"]];
+    ["Disks","about "+usd((disk+40)*.08)+" a month, also while off, plus daily backups"],["Turns off",$("idle").selectedOptions[0].text],["Phone page",how2("phone")==="on"?"Yes":"No"],["Agents",has.length?has.map(a=>a.name+({plan:" (you sign in)",key:" (key)"}[how2(a.id)]||"")).join(", "):"None yet; sign in later from T3"],["You'll be asked to",[$("ts").value.trim()?"":"add it to Tailscale",plans().length?"sign in "+plans().length+(plans().length>1?" accounts":" account"):""].filter(Boolean).join(", then ")||"do nothing"]];
   if(needs.length)rows.push(["In Tailscale","turns on "+needs.join(" and ")]);
   $("sum").replaceChildren(...rows.flatMap(([a,b])=>[el("dt",a),el("dd",b)]));say(4,"")}
 const AGENTS=[
@@ -206,7 +211,7 @@ const down=()=>{if(!from&&!locked){from=performance.now();requestAnimationFrame(
 hold.onpointerdown=down;hold.onpointerup=hold.onpointerleave=hold.onpointercancel=hold.onblur=let_go;hold.oncontextmenu=e=>e.preventDefault();
 hold.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)down()}};hold.onkeyup=let_go;
 async function launch(){if(locked)return;locked=true;say(4,"");show(4);
-  try{draw(await post("launch",{size:picked().type,disk:$("disk").value,idle:$("idle").value,email:$("email").value,plans:plans(),bedrock:how2("bedrock")==="on",keys:Object.fromEntries(withKey().map(k=>[k,$(k).value]))}));watch()}
+  try{draw(await post("launch",{size:picked().type,disk:$("disk").value,idle:$("idle").value,email:$("email").value,plans:plans(),bedrock:how2("bedrock")==="on",phone:how2("phone")==="on",keys:Object.fromEntries(withKey().map(k=>[k,$(k).value]))}));watch()}
   catch(e){locked=false;show(4);let_go();say(4,e.message)}}
 function draw(j){$("ready").hidden=true;$("going").hidden=!!j.result;$("up").hidden=!j.result;
   const need=cards(j);
@@ -234,11 +239,13 @@ async function reach(){if(reaching)return;reaching=true;for(;;){let d;try{d=awai
     $("upsay").textContent=d.reaches?"This computer can reach it. Open T3 and start your first project.":!d.installed?"One thing left: get Tailscale on this computer and sign in with the same account. This page notices by itself.":!d.on?"One thing left: open Tailscale on this computer and sign in with the same account. This page notices by itself.":"This computer is on Tailscale"+(d.who?" as "+d.who:"")+" but can't see the workstation yet. Check that both use the same account.";
     $("upget").hidden=d.installed;if(d.reaches)break;await new Promise(r=>setTimeout(r,3000))}reaching=false}
 function link(r){reach();if(r.expires){$("expire").hidden=false;$("expire").textContent="Tailscale will ask the workstation to sign in again on "+new Date(r.expires).toLocaleDateString()+". To stop that, open Tailscale's machine list, find meinstack and choose Disable key expiry."}
-  $("open").href=r.link;const i=el("img");i.alt="QR code for opening T3 on another device";i.src="data:image/svg+xml,"+encodeURIComponent(r.qr);$("qr").replaceChildren(i)}
+  $("open").href=r.link;code("qr",r.qr,"QR code for opening T3 on another device");
+  const p=r.phone;$("phone").hidden=!p;if(p){$("phoneok").hidden=!!p.error;$("phonebad").hidden=!p.error;$("phonebad").textContent=p.error?"The phone page didn't work: "+p.error+" Everything else is ready. Run meinstack phone to try again.":"";if(!p.error){code("phoneqr",p.qr,"QR code that signs your phone in");$("phoneurl").textContent=p.url;$("phonepw").textContent=p.password}}}
+const code=(id,svg,alt)=>{const i=el("img");i.alt=alt;i.src="data:image/svg+xml,"+encodeURIComponent(svg);$(id).replaceChildren(i)};
 async function watch(){let lost=0;for(;;){await new Promise(r=>setTimeout(r,1500));try{const j=await post("progress");lost=0;draw(j);if(!j.running)break}catch(e){if(++lost>3){say(4,e.message);break}}}
   for(const k of["ts","claude","codex","mistral","openrouter","github"])if(!$("up").hidden)$(k).value=""}
 $("retry").onclick=()=>{locked=false;if(!picked()){reached=0;return location.reload()}launch()};
-$("again").onclick=async e=>{e.target.disabled=true;say(4,"");try{link(await post("pair"))}catch(x){say(4,x.message)}finally{e.target.disabled=false}};
+$("again").onclick=async e=>{e.target.disabled=true;say(4,"");try{const l=await post("pair");$("open").href=l.link;code("qr",l.qr,"QR code for opening T3 on another device")}catch(x){say(4,x.message)}finally{e.target.disabled=false}};
 post("state").then(d=>{for(const p of d.profiles)$("profile").append(new Option(p,p));
   const has=d.profiles.length>0;$("how-profile").checked=has;$("how-keys").checked=!has;$("how-profile").disabled=!has;how();
   if(d.saved)$("region").value=d.saved.region;

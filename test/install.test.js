@@ -16,13 +16,14 @@ const { uninstall } = await import("../src/cli.js");
 
 export function fakeCloud(over = {}) {
   const log = [];
-  return { log, secrets: {},
-    async stack() { return this.made ? { id: "arn:x", status: "CREATE_COMPLETE", out: {} } : null; },
+  return { log, secrets: {}, async partOf() { return "role-1"; },
+    async deployStack(name, body, params) { log.push("deploy " + name); this.phone = params; return { Url: "https://abc.lambda-url.us-west-2.on.aws/" }; },
+    async stack(name) { return (name.endsWith("-phone") ? this.phone : this.made) ? { id: "arn:x", status: "CREATE_COMPLETE", out: {} } : null; },
     async createStack() { log.push("create"); this.made = true; },
     async waitStack() { return { out: { InstanceId: "i-1", DataVolumeId: "vol-1", BedrockRole: "arn:role" } }; },
     async machine() { return { state: "running" }; }, async waitReachable() {}, async start() { log.push("start"); }, async stop() { log.push("stop"); }, async waitMachine() {},
     async putSecret(_, n, v) { this.secrets[n] = v; }, async dropSecrets() { log.push("drop"); this.secrets = {}; },
-    async deleteStack() { log.push("delete"); }, async snapshots() { return [{ SnapshotId: "snap-1" }]; }, async deleteSnapshot(s) { log.push(s); },
+    async deleteStack(name) { log.push("delete " + name); }, async snapshots() { return [{ SnapshotId: "snap-1" }]; }, async deleteSnapshot(s) { log.push(s); },
     async run(_, title, script) {
       log.push(title); (this.scripts ||= []).push(script);
       if (title === "look at sign-ins") return [...script.matchAll(/echo "(\w+) /g)].map(([, id]) => `${id} ${JSON.stringify(this.asks?.(id) || { state: "done" })}`).join("\n");
@@ -40,7 +41,7 @@ test("a full setup runs every step, saves no key and gives a link", async () => 
   const r = await install({ cloud, tailscale: ts, choices, on: (i, s) => states.push(i + s), remember: async (b) => saved.push(JSON.stringify(b)) });
   assert.equal(r.link, "https://meinstack.tail1.ts.net/pair#token=abc123");
   assert.match(r.qr, /<svg/);
-  for (const [id] of STEPS) assert.ok(states.includes(id + "done") || (["bedrock", "signin"].includes(id) && states.includes(id + "skip")), id);
+  for (const [id] of STEPS) assert.ok(states.includes(id + "done") || (["bedrock", "signin", "phone"].includes(id) && states.includes(id + "skip")), id);
   assert.equal(ts.kept, "n1");
   assert.ok(!saved.join().includes("SECRET") && !cloud.scripts.join().includes("SECRET") && !cloud.scripts.join().includes("tskey"));
   assert.deepEqual(JSON.parse(saved.at(-1)), { name: "meinstack", region: "us-west-2", profile: "p", instance: "i-1", volume: "vol-1", bedrockRole: "arn:role", host: "meinstack.tail1.ts.net", expires: null });
@@ -93,7 +94,7 @@ test("uninstall needs the name, and keeps the disk copy unless told otherwise", 
   const box = { name: "meinstack", instance: "i-1", volume: "vol-1" };
   const go = async (answer, deleteData) => { const cloud = fakeCloud(); cloud.made = true; let gone = false; await uninstall(cloud, box, { deleteData, ask: async () => answer, say() {}, forget: async () => { gone = true; } }); return [cloud.log, gone]; };
   assert.deepEqual(await go("yes", true), [[], false]);
-  const [kept] = await go("meinstack", false); assert.ok(kept.includes("delete") && !kept.includes("snap-1") && kept.indexOf("stop") < kept.indexOf("delete"));
+  const [kept] = await go("meinstack", false); assert.ok(kept.includes("delete meinstack") && !kept.includes("snap-1") && kept.indexOf("stop") < kept.indexOf("delete meinstack"));
   assert.ok((await go("meinstack", true))[0].includes("snap-1"));
 });
 test("the machine takes no connections, cannot be deleted by a shutdown, and fits AWS's limits", () => {
@@ -124,4 +125,17 @@ test("Tailscale: turns on only what is off, and asks for a single-use key", asyn
   assert.ok(!calls.some((c) => c[0] === "POST" && c[1].includes("dns")));
   assert.equal(calls.at(-1)[2].capabilities.devices.create.reusable, false);
   await assert.rejects(new Tailscale("t", async () => new Response("{}", { status: 401 })).check(), /did not accept/);
+});
+test("the phone page is a stack of its own, and setup finishes without it if it fails", async () => {
+  const cloud = fakeCloud(), saved = [];
+  const go = (c) => install({ cloud: c, tailscale: fakeTs(), on: () => {}, remember: async (b) => saved.push(JSON.stringify(b)), choices: { ...choices, phone: true } });
+  const { phone } = await go(cloud);
+  assert.match(phone.password, /^([a-z2-9]{4}-){3}[a-z2-9]{4}$/); assert.equal(phone.url, "https://abc.lambda-url.us-west-2.on.aws");
+  assert.deepEqual([cloud.phone.InstanceId, cloud.phone.HostRole, cloud.phone.ReportName], ["i-1", "role-1", "/meinstack/meinstack/status"]);
+  assert.ok(![saved, cloud.scripts, JSON.stringify(cloud.phone)].join().includes(phone.password), "the password is only shown");
+  assert.match(saved.at(-1), /lambda-url/);
+  const r = await go(fakeCloud({ async deployStack() { throw new Error("no luck"); } }));
+  assert.equal(r.phone.error, "no luck"); assert.ok(r.link);
+  assert.ok(await uninstall(cloud, { name: "meinstack", instance: "i-1", volume: "v" }, { ask: async () => "meinstack", say: () => {}, forget: async () => {} }));
+  assert.ok(cloud.log.indexOf("delete meinstack-phone") < cloud.log.indexOf("delete meinstack") && cloud.log.includes("delete meinstack-phone"));
 });
