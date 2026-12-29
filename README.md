@@ -78,3 +78,7 @@ npm install && npm test
 - Never log or print a key, and never put one in a script sent to the machine: Run Command keeps a history.
 - Every setup step must be safe to repeat.
 - Pin downloads by checksum. `workstation_update.py` keeps the agents, T3, Docker and Tailscale current afterwards.
+
+## Licence
+
+[MIT](LICENSE). The fonts in `ui/fonts` have their own licence, the SIL Open Font License, included beside them.
