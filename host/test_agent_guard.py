@@ -191,6 +191,25 @@ class Tick(unittest.TestCase):
         self.assertEqual((status["mode"], status["idle_limit_seconds"], status["idle_seconds"]), ("live", 3600, 120))
 
 
+class Containers(unittest.TestCase):
+    def probe(self, *policies, answer=None):
+        def run(*cmd, **_):
+            return "".join("id%d\n" % i for i in range(len(policies))) if "ps" in cmd else "".join(p + "\n" for p in policies) if answer is None else answer
+        with mock.patch.object(g, "run", run), mock.patch.object(g.pwd, "getpwnam", return_value=mock.Mock(pw_uid=2000)):
+            return g.probe_docker({"agent_user": "agent"})
+
+    def test_only_others_hold(self):
+        self.assertEqual(self.probe(), (g.IDLE, "none"))
+        self.assertEqual(self.probe("unless-stopped", "always")[0], g.IDLE)
+        self.assertEqual(self.probe("unless-stopped", "no", "on-failure", ""), (g.BUSY, "3 running"))
+        self.assertEqual(self.probe("no"), (g.BUSY, "1 running"))
+
+    def test_unreadable_is_busy(self):
+        self.assertEqual(self.probe("always", "always", answer="always\n")[0], g.UNKNOWN)
+        self.assertEqual(self.probe("always", answer="surprise\n")[0], g.BUSY)
+        self.assertEqual(self.probe("always", answer="")[0], g.UNKNOWN)
+
+
 class Processes(unittest.TestCase):
     T3 = "0::/u/app.slice/t3code.service"
     AGENT = "0::/u/app-t3code-agents.slice/x.slice/t3code-claude-1.scope"
@@ -246,6 +265,12 @@ class Processes(unittest.TestCase):
         self.assertFalse(self.work("gpg-agent", ["/usr/bin/gpg-agent", "--supervised"], "0::/u/app.slice/gpg-agent.service", 9999))
         self.assertFalse(self.work("at-spi-bus-laun", ["/usr/libexec/at-spi-bus-launcher"], "0::/u/session.slice/at-spi-dbus-bus.service", 9999))
         self.assertTrue(self.work("at-spi-bus-laun", ["/usr/libexec/at-spi-bus-launcher"], "0::/u/session-3.scope"))
+        inside = "0::/user.slice/user@2000.service/user.slice/docker-%s.scope" % ("a1" * 32)
+        on = dict(CFG, t3=True, docker=True)
+        self.assertFalse(self.work("redis", ["redis"], inside, 9999, cfg=on))  # the container check decides
+        self.assertFalse(self.work("sh", ["sh"], inside + "/init", 9999, cfg=on))
+        self.assertTrue(self.work("redis", ["redis"], inside, 9999, cfg=dict(on, docker=False)))
+        self.assertTrue(self.work("redis", ["redis"], "0::/u/docker-mine.scope", 9999, cfg=on))
         self.assertTrue(self.work("opencode", ["opencode"], self.AGENT, cfg=CFG))  # no T3 check: no benefit of the doubt
 
 
