@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Use it: MeinStack</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Starting and stopping the workstation, when it turns itself off, the phone page and uninstalling.">
+<meta property="og:title" content="Use it: MeinStack">
+<meta property="og:description" content="Starting and stopping the workstation, when it turns itself off, the phone page and uninstalling.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body><div class="all"><div class="w">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><h1><a href="./">MeinStack</a></h1><nav aria-label="Pages"><a href="./">Overview</a><a href="setup.html">Set up</a><a href="use.html" aria-current="true">Use it</a><a href="costs-and-keys.html">Costs and keys</a><a href="problems.html">Fix problems</a></nav></header>
+<main id="main" class="doc">
+<h2>Use it</h2>
+<p>Turn it on, work in T3, and walk away. It turns itself off when nothing is running, and your files are still there next time.</p>
+<svg class="steps" viewBox="0 0 540 124" role="img" aria-label="Start, then working, then idle, then off"><polygon class="cell" points="114.0,8.0 160.8,35.0 160.8,89.0 114.0,116.0 67.2,89.0 67.2,35.0"/><text class="" x="114" y="67">Start</text><polygon class="core" points="218.0,8.0 264.8,35.0 264.8,89.0 218.0,116.0 171.2,89.0 171.2,35.0"/><text class="ct2" x="218" y="67">Working</text><polygon class="cell" points="322.0,8.0 368.8,35.0 368.8,89.0 322.0,116.0 275.2,89.0 275.2,35.0"/><text class="" x="322" y="67">Idle</text><polygon class="cell" points="426.0,8.0 472.8,35.0 472.8,89.0 426.0,116.0 379.2,89.0 379.2,35.0"/><text class="" x="426" y="67">Off</text></svg>
+<h3 id="commands">Commands</h3>
+<p>These need the installer on your computer. If you haven't done that yet:</p>
+<div class="cmd"><code>npm install -g github:seamoss/meinstack-installer</code><button type="button" data-copy>Copy</button></div>
+<table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>meinstack status</code></td><td>Says whether it's on, its size, and its address</td></tr>
+<tr><td><code>meinstack start</code></td><td>Turns it on</td></tr>
+<tr><td><code>meinstack stop</code></td><td>Turns it off once nothing is running. The request lasts an hour.</td></tr>
+<tr><td><code>meinstack stop --now</code></td><td>Turns it off at once, even if work is running</td></tr>
+<tr><td><code>meinstack pair</code></td><td>Makes a new link and QR code for another device</td></tr>
+<tr><td><code>meinstack phone</code></td><td>Makes the phone page, or gives it a new password</td></tr>
+<tr><td><code>meinstack uninstall</code></td><td>Removes it from AWS</td></tr>
+</tbody></table>
+<p>Add <code>--profile &lt;name&gt;</code> to use a different AWS login. Run them on the computer you set it up from: that's where it remembers which machine is yours.</p>
+<h3 id="idle">When it turns itself off</h3>
+<p>It looks once a minute. After an hour with nothing running, or the time you chose, it turns itself off. Any of these keeps it on:</p>
+<ul>
+<li>An agent working, or <strong>a chat waiting for your answer or approval</strong></li>
+<li>A scheduled task in T3 that's due within 15 minutes</li>
+<li>A build, a dev server or anything else left running, including Docker containers</li>
+<li>Updates being installed</li>
+<li>Anything it can't check: if it isn't sure, it stays on</li>
+</ul>
+<p>It can't turn itself on again, so a task scheduled for a time when it's off won't run.</p>
+<p>To keep it on for exactly as long as one command runs, use this on the workstation:</p>
+<div class="cmd"><code>ws-lease run -- &lt;command&gt;</code><button type="button" data-copy>Copy</button></div>
+<h3 id="phone">The phone page</h3>
+<p>Choose it during setup or run <code>meinstack phone</code> later. Scan the code and your phone is signed in for 30 days. Add the page to your home screen to keep it handy.</p>
+<ul>
+<li><strong>Hold to start</strong> the machine, and see what it's doing.</li>
+<li><strong>Keep it on</strong> for 1, 2 or 4 hours.</li>
+<li><strong>Turn it off</strong> once nothing is running, or straight away. It asks first if you choose straight away.</li>
+</ul>
+<p>The page works without Tailscale. Opening T3 from it still needs Tailscale on the phone. Lost your phone or the password? <code>meinstack phone</code> makes a new password and signs every device out.</p>
+<h3 id="updates">Updates</h3>
+<p>The workstation keeps T3, Claude Code, Codex, OpenCode, Docker and Tailscale current by itself. Updates that would interrupt work wait until nothing has run for ten minutes.</p>
+<h3 id="uninstall">Uninstall</h3>
+<div class="cmd"><code>meinstack uninstall</code><button type="button" data-copy>Copy</button></div>
+<p>It asks you to type the workstation's name, then removes everything it made in AWS. It keeps snapshots of your data disk, at a small monthly cost, and tells you their IDs. To delete those too:</p>
+<div class="cmd"><code>meinstack uninstall --delete-data</code><button type="button" data-copy>Copy</button></div>
+<div class="note"><b>This can't be undone</b><p>With <code>--delete-data</code>, your projects on the workstation are gone for good. Push your code first. The installer also can't put a kept snapshot into a new workstation yet; you'd do that in the AWS console.</p></div>
+</main>
+<footer class="foot"><a href="https://github.com/seamoss/meinstack-installer">Source on GitHub</a><a href="costs-and-keys.html">Next: Costs and keys</a></footer>
+</div></div>
+<script src="site.js"></script>
+</body>
+</html>

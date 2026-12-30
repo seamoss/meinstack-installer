@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fix problems: MeinStack</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="What the setup messages mean and what to do when something doesn't work.">
+<meta property="og:title" content="Fix problems: MeinStack">
+<meta property="og:description" content="What the setup messages mean and what to do when something doesn't work.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body><div class="all"><div class="w">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><h1><a href="./">MeinStack</a></h1><nav aria-label="Pages"><a href="./">Overview</a><a href="setup.html">Set up</a><a href="use.html">Use it</a><a href="costs-and-keys.html">Costs and keys</a><a href="problems.html" aria-current="true">Fix problems</a></nav></header>
+<main id="main" class="doc">
+<h2>Fix problems</h2>
+<p>Most setup problems are fixed by sorting out the cause and pressing <strong>Try again</strong>. It carries on from where it stopped.</p>
+<h3 id="setup">During setup</h3>
+<dl>
+<div><dt id="expired">“That AWS login has expired”</dt><dd>Sign in again with the AWS CLI, then retry.</dd></div>
+<div><dt id="denied">“This AWS login is not allowed to do that”</dt><dd>Setup needs an administrator login. Choose another, or ask whoever runs the account.</dd></div>
+<div><dt id="limit">“This AWS account may not run that many CPUs yet”</dt><dd>New accounts often start with a low limit. Ask for a higher one in the AWS console under Service Quotas, or choose a smaller size.</dd></div>
+<div><dt id="free">“This AWS account is on the free plan”</dt><dd>The free plan allows only the smallest size here. Choose that one, or upgrade the plan in AWS Billing.</dd></div>
+<div><dt id="capacity">“AWS has none of that size free right now”</dt><dd>Try again in a few minutes, or choose another size.</dd></div>
+<div><dt id="unhealthy">“AWS already has a stack called meinstack that is not healthy”</dt><dd>An earlier try was cut off. Run <code>meinstack uninstall</code>, then set up again.</dd></div>
+<div><dt id="chatgpt">ChatGPT refuses the code</dt><dd>Turn on device code sign-in in ChatGPT's security settings, then press Try again on the card.</dd></div>
+</dl>
+<h3 id="after">After setup</h3>
+<dl>
+<div><dt id="open">T3 won't open</dt><dd>Check that the machine is on with <code>meinstack status</code>, and that Tailscale is on and signed in to the same account on the device you're using.</dd></div>
+<div><dt id="used">The link says it's used or too old</dt><dd>Each link works once, for 15 minutes. Run <code>meinstack pair</code> for a new one.</dd></div>
+<div><dt id="again">It dropped off Tailscale after some months</dt><dd>Tailscale asks a machine added in the browser to sign in again after a while, usually 180 days. Run the setup command again to sign in. To stop it happening, open <a href="https://login.tailscale.com/admin/machines">Tailscale's machine list</a>, find the workstation and choose Disable key expiry.</dd></div>
+<div><dt id="on">It won't turn itself off</dt><dd>Something is still running. The phone page says what. The usual causes are a chat waiting for your answer, a dev server or a Docker container. <a href="use.html#idle">What keeps it on</a> has the full list.</dd></div>
+<div><dt id="other">I'm on a different computer</dt><dd>The commands work from the computer you set it up on. Elsewhere, use the phone page, or start and stop the machine in the AWS console.</dd></div>
+<div><dt id="phonepage">The phone page didn't work during setup</dt><dd>The workstation is fine without it. Get the latest installer with <code>npm install -g github:seamoss/meinstack-installer</code>, then run <code>meinstack phone</code>.</dd></div>
+<div><dt id="password">I lost the phone page's password</dt><dd>Run <code>meinstack phone</code>. It makes a new one and signs every device out.</dd></div>
+</dl>
+<h3 id="report">Still stuck?</h3>
+<p><a href="https://github.com/seamoss/meinstack-installer/issues">Open an issue on GitHub</a> with what you did and the message you saw. Issues are public, so leave out keys, account numbers and the machine's address.</p>
+<div class="note"><b>Early days</b><p>MeinStack has been through one full install on a real AWS account. If something here doesn't match what you see, please report that too.</p></div>
+</main>
+<footer class="foot"><a href="https://github.com/seamoss/meinstack-installer">Source on GitHub</a><a href="https://github.com/seamoss/meinstack-installer/issues">Report a problem</a></footer>
+</div></div>
+<script src="site.js"></script>
+</body>
+</html>

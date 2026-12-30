@@ -2,6 +2,8 @@
 
 Your own AWS workstation for coding agents. It runs [T3 Code](https://t3.codes) with the agents you choose, you reach it over Tailscale, and it turns itself off when nothing is running.
 
+**[Guide and diagram](https://seamoss.github.io/meinstack-installer/)**
+
 **Early days:** it has been through one full install on a real AWS account.
 
 ## Set it up
@@ -29,6 +31,8 @@ If it stops halfway, press **Try again**, or run it again: it carries on from wh
 Everything is optional, and you can skip a sign-in and do it later in T3. GitHub works the same way: sign in, or give it a token.
 
 ## After that
+
+Install the commands once with `npm install -g github:seamoss/meinstack-installer`.
 
 | Command | What it does |
 |---|---|
@@ -68,7 +72,7 @@ HTTPS certificates put the machine's Tailscale name (like `meinstack.tail1234.ts
 
 ## Working on it
 
-`src/` runs on the owner's computer, `host/` on the machine, `ui/` is the setup page, `phone/` the phone page.
+`src/` runs on the owner's computer, `host/` on the machine, `ui/` is the setup page, `phone/` the phone page, `docs/` the website (plain HTML, served by GitHub Pages from `main`).
 
 ```bash
 npm install && npm test
