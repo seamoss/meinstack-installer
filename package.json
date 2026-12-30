@@ -12,6 +12,7 @@
     "bin",
     "src",
     "host",
+    "phone",
     "ui",
     "!host/test_*.py",
     "!**/__pycache__"
