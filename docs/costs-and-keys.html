@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Costs and keys: MeinStack</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="What AWS charges, what gets made in your account, and where your keys go.">
+<meta property="og:title" content="Costs and keys: MeinStack">
+<meta property="og:description" content="What AWS charges, what gets made in your account, and where your keys go.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body><div class="all"><div class="w">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><h1><a href="./">MeinStack</a></h1><nav aria-label="Pages"><a href="./">Overview</a><a href="setup.html">Set up</a><a href="use.html">Use it</a><a href="costs-and-keys.html" aria-current="true">Costs and keys</a><a href="problems.html">Fix problems</a></nav></header>
+<main id="main" class="doc">
+<h2>Costs and keys</h2>
+<p>Everything runs in your own AWS account. You pay AWS directly, and nobody else holds your keys.</p>
+<h3 id="costs">What it costs</h3>
+<p>You pay the hourly price only while it's on. Disks and backups cost a little all the time. These are Oregon prices; the setup page shows the price for your region.</p>
+<table class="stack"><thead><tr><th>Size</th><th>An hour</th><th>100 hours</th><th>Good for</th></tr></thead><tbody>
+<tr><td>2 CPUs, 8 GB</td><td data-l="An hour">$0.10</td><td data-l="100 hours">about $10</td><td data-l="Good for">One agent at a time</td></tr>
+<tr><td>4 CPUs, 16 GB</td><td data-l="An hour">$0.20</td><td data-l="100 hours">about $20</td><td data-l="Good for">Everyday work</td></tr>
+<tr><td>8 CPUs, 32 GB</td><td data-l="An hour">$0.40</td><td data-l="100 hours">about $40</td><td data-l="Good for">Several agents, bigger builds</td></tr>
+<tr><td>16 CPUs, 64 GB</td><td data-l="An hour">$0.81</td><td data-l="100 hours">about $81</td><td data-l="Good for">Heavy work</td></tr>
+</tbody></table>
+<ul>
+<li><strong>Disks:</strong> about $0.08 per GB a month, on or off. The usual 100 GB data disk plus the 40 GB system disk is about $11 a month.</li>
+<li><strong>Backups:</strong> daily snapshots of the data disk, kept for 7 days. AWS charges for what they hold.</li>
+<li><strong>Internet address:</strong> AWS adds about half a cent an hour while the machine is on.</li>
+<li><strong>Bedrock models,</strong> if you turn them on: billed per use by AWS.</li>
+<li><strong>Phone page:</strong> normally within AWS's free allowance.</li>
+</ul>
+<p>Spending alerts email you when the whole AWS account reaches $60 and $100 in a month. They don't stop anything.</p>
+<h3 id="keys">Where your keys go</h3>
+<ul>
+<li><strong>AWS login:</strong> stays on your computer. If you paste keys, you can save them as the AWS profile <code>meinstack</code>.</li>
+<li><strong>Tailscale:</strong> no key, unless you choose to give an API token. That's used from your computer during setup and never saved.</li>
+<li><strong>Plan sign-ins:</strong> each agent's own sign-in, run on the workstation. Your password never passes through the setup page.</li>
+<li><strong>API keys and GitHub tokens:</strong> sent encrypted through your own AWS account. That copy is deleted once the workstation has read it.</li>
+</ul>
+<div class="note"><b>Agents can read what you give them</b><p>Keys and sign-ins sit in files on the workstation, and any agent running there can read them. Use a GitHub token for only the repos you need, and set spending limits on API keys.</p></div>
+<h3 id="safety">What keeps it private</h3>
+<ul>
+<li><strong>No way in from the internet.</strong> The network accepts no connections. You reach T3 through Tailscale.</li>
+<li><strong>Agents aren't administrators.</strong> They run as an ordinary user without sudo, and can't use the machine's own AWS role.</li>
+<li><strong>Bedrock is separate.</strong> Its keys last an hour and can call models, nothing else.</li>
+<li><strong>The phone page is public but limited.</strong> It has a password, and it can only start, stop and keep on this one machine. It can't open T3 or run anything.</li>
+</ul>
+<p>One thing is public: secure links put the machine's Tailscale name, like <code>meinstack.tail1234.ts.net</code>, in a public log. That's true of any certificate, and nobody outside your network can connect to it.</p>
+<h3 id="made">What gets made in AWS</h3>
+<p>One CloudFormation stack called <code>meinstack</code>, and a second called <code>meinstack-phone</code> if you want the phone page.</p>
+<ul>
+<li>A network that accepts no connections</li>
+<li>One Ubuntu machine, a system disk and an encrypted data disk</li>
+<li>Daily backups of the data disk</li>
+<li>Permissions for the machine, for backups and for calling Bedrock models</li>
+<li>A budget that sends email, if you gave an address</li>
+</ul>
+</main>
+<footer class="foot"><a href="https://github.com/seamoss/meinstack-installer">Source on GitHub</a><a href="problems.html">Next: Fix problems</a></footer>
+</div></div>
+<script src="site.js"></script>
+</body>
+</html>
