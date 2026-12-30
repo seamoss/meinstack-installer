@@ -19,7 +19,7 @@ test("every link in the docs leads somewhere", () => {
 
 test("the docs name only commands that exist, and all of them", () => {
   const cli = readFileSync(new URL("../src/cli.js", import.meta.url), "utf8");
-  const real = new Set([...cli.matchAll(/^(?:const HELP = `)?meinstack ([a-z]+(?: --[a-z-]+)?) {2,}/gm)].map((m) => m[1]).concat("uninstall --delete-data"));
+  const real = new Set([...cli.matchAll(/^(?:const HELP = `)?meinstack ([a-z]+(?: --[a-z-]+)?) {2,}/gm)].map((m) => m[1]).concat("uninstall --delete-data", "grow 200"));
   const named = new Set(Object.values(pages).flatMap((h) => [...h.matchAll(/<code>meinstack ([^<]+)<\/code>/g)].map((m) => m[1])));
   assert.deepEqual([...named].sort(), [...real].sort());
 });

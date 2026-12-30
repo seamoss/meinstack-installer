@@ -47,6 +47,7 @@ export function explain(e) {
   if (/InvalidClientTokenId|SignatureDoesNotMatch|AuthFailure|UnrecognizedClient/.test(name)) return "AWS did not accept those keys. Check both were copied whole.";
   if (/VcpuLimitExceeded|vCPU capacity than your current/i.test(name + text)) return "This AWS account may not run that many CPUs yet. Ask AWS for a higher limit under Service Quotas, or choose a smaller size.";
   if (/not eligible for Free Tier|free.?tier/i.test(text)) return "This AWS account is on the free plan, which does not allow this size. Choose the smallest size, or upgrade the account's plan in AWS Billing.";
+  if (/VolumeModificationRateExceeded|IncorrectModificationState/.test(name + text)) return "AWS will not change this disk again yet. Try again later.";
   if (/InsufficientInstanceCapacity/.test(name + text)) return "AWS has none of that size free right now. Try again in a few minutes, or choose another size.";
   if (/UnauthorizedOperation|AccessDenied|not authorized/i.test(name + text)) {
     const what = /perform:? ([\w-]+:\w+)/.exec(text)?.[1];
@@ -214,6 +215,15 @@ export class Cloud {
     throw new Error(`The machine is still not ${state}. Look at it in the AWS console.`);
   }
 
+  async volume(id) {
+    const { Volumes: [v] } = await this.ec2.send(new EC2.DescribeVolumesCommand({ VolumeIds: [id] }));
+    const changes = await this.ec2.send(new EC2.DescribeVolumesModificationsCommand({ VolumeIds: [id] })).catch((e) => {
+      if (e.name === "InvalidVolumeModification.NotFound") return {}; // never changed
+      throw e;
+    });
+    return { size: v.Size, changing: (changes.VolumesModifications || []).some((c) => ["modifying", "optimizing"].includes(c.ModificationState)) };
+  }
+  growVolume(VolumeId, Size) { return this.ec2.send(new EC2.ModifyVolumeCommand({ VolumeId, Size })); }
   async snapshots(volume) {
     return (await this.ec2.send(new EC2.DescribeSnapshotsCommand({ OwnerIds: ["self"], Filters: [{ Name: "volume-id", Values: [volume] }] }))).Snapshots;
   }
