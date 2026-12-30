@@ -6,6 +6,7 @@ import { pair } from "./install.js";
 import { setupServer } from "./server.js";
 import * as config from "./config.js";
 import { phone, stackName } from "./phone.js";
+import { grow } from "./grow.js";
 import { latest, notice, update } from "./update.js";
 
 const HELP = `meinstack              set up your workstation, in your browser
@@ -15,6 +16,7 @@ meinstack stop         turn it off once nothing is running
 meinstack stop --now   turn it off at once
 meinstack pair         a new link for another device
 meinstack phone        make the page that starts it from your phone, or give it a new password
+meinstack grow         more space for your projects, for example: meinstack grow 200
 meinstack update       bring the workstation and phone page up to this version
 meinstack uninstall    remove it from AWS; keeps a last copy of your disk unless you add --delete-data
 
@@ -78,10 +80,11 @@ export async function main(argv) {
   const profile = at >= 0 ? argv.splice(at, 2)[1] : null;
   const [cmd, ...flags] = argv;
   const known = { stop: ["--now"], uninstall: ["--delete-data"] }[cmd] || [];
+  const want = cmd === "grow" && flags[0] && !flags[0].startsWith("-") ? flags.shift() : undefined;
   const odd = flags.find((f) => !known.includes(f));
   if (cmd === "help" || cmd === "--help" || cmd === "-h") return console.log(HELP);
   if (!cmd || cmd === "setup") return setup();
-  if (!["status", "start", "stop", "pair", "phone", "update", "uninstall"].includes(cmd) || odd) { console.error(`Unknown: ${odd || cmd}\n\n${HELP}`); process.exit(64); }
+  if (!["status", "start", "stop", "pair", "phone", "grow", "update", "uninstall"].includes(cmd) || odd) { console.error(`Unknown: ${odd || cmd}\n\n${HELP}`); process.exit(64); }
 
   const box = await config.load();
   if (!box) throw new Error("No workstation has been set up from this computer. Run `meinstack` to make one.");
@@ -92,12 +95,13 @@ export async function main(argv) {
     return;
   }
   if (!box.instance) throw new Error("The setup did not finish. Run `meinstack` to carry on.");
+  const ask = async (q) => {
+    if (!process.stdin.isTTY) throw new Error(`${q.split("\n")[0]}\nNothing was changed. Run this again in a terminal to answer.`);
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try { return /^y(es)?$/i.test((await rl.question(q)).trim()); } finally { rl.close(); }
+  };
+  if (cmd === "grow") return void await grow(cloud, box, { want, ask, say: console.log });
   if (cmd === "update") {
-    const ask = async (q) => {
-      if (!process.stdin.isTTY) throw new Error(`${q.split("\n")[0]} Nothing was changed. Run this again in a terminal to choose, or once the work is done.`);
-      const rl = createInterface({ input: process.stdin, output: process.stdout });
-      try { return /^y(es)?$/i.test((await rl.question(q)).trim()); } finally { rl.close(); }
-    };
     return void await update(cloud, box, { ask, say: console.log, release: await latest() });
   }
   const [{ state, type }, release] = await Promise.all([cloud.machine(box.instance), cmd === "status" ? latest() : null]);

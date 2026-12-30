@@ -41,6 +41,7 @@ Install the commands once with `npm install -g github:seamoss/meinstack-installe
 | `meinstack stop` | Turn it off once nothing is running (`--now` for at once) |
 | `meinstack pair` | A new link for another device |
 | `meinstack phone` | Make the phone page, or give it a new password |
+| `meinstack grow` | How full the disk is, or `meinstack grow 200` to make it 200 GB. It can never shrink |
 | `meinstack update` | Bring the workstation's own scripts and the phone page up to date |
 | `meinstack uninstall` | Remove it all from AWS. Keeps a last snapshot of your disk unless you add `--delete-data` |
 
