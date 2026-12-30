@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import QRCode from "qrcode";
 import { secretPath } from "./template.js";
+import { KEEP } from "./aws.js";
 
 const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url));
 const ref = (Ref) => ({ Ref });
@@ -71,14 +72,27 @@ export function phoneTemplate() {
   };
 }
 
-/** Makes the page, or gives the one there a new password, which signs every device out. */
-export async function phone(cloud, box) {
-  const password = newPassword(), ReportName = `${secretPath(box.name)}/status`;
+/** hash is the new password's, or KEEP for the one the page has. */
+async function deploy(cloud, box, hash) {
+  const ReportName = `${secretPath(box.name)}/status`;
   const { Url } = await cloud.deployStack(stackName(box.name), phoneTemplate(), {
-    InstanceId: box.instance, Host: box.host, HostRole: await cloud.partOf(box.name, "HostRole"), ReportName, PasswordHash: passwordHash(password),
+    InstanceId: box.instance, Host: box.host, HostRole: await cloud.partOf(box.name, "HostRole"), ReportName, PasswordHash: hash,
   });
   const script = file("host/phone-report.sh").toString();
   await cloud.run(box.instance, "phone page reports", `export REGION='${box.region}' REPORT='${ReportName}' PROGRAM='${file("host/phone_report.py").toString("base64")}'\n${script}`, 120);
-  const url = Url.replace(/\/$/, "");
+  return Url.replace(/\/$/, "");
+}
+
+/** Brings the page up to date without signing anyone out. False if there is no page. */
+export async function refreshPhone(cloud, box, before = () => {}) {
+  if (!(await cloud.stack(stackName(box.name)))) return false;
+  before();
+  await deploy(cloud, box, KEEP);
+  return true;
+}
+
+/** Makes the page, or gives the one there a new password, which signs every device out. */
+export async function phone(cloud, box) {
+  const password = newPassword(), url = await deploy(cloud, box, passwordHash(password));
   return { url, password, qr: await QRCode.toString(`${url}/#${password}`, { type: "svg", margin: 1, color: { dark: "#040608", light: "#e9f2f6" } }) };
 }

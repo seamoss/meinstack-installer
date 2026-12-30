@@ -13,6 +13,7 @@ const { Tailscale } = await import("../src/tailscale.js");
 const { askAll, safeLink } = await import("../src/ask.js");
 const { describe, localTailscale } = await import("../src/local.js");
 const { uninstall } = await import("../src/cli.js");
+const { VERSION } = await import("../src/update.js");
 
 export function fakeCloud(over = {}) {
   const log = [];
@@ -44,7 +45,7 @@ test("a full setup runs every step, saves no key and gives a link", async () => 
   for (const [id] of STEPS) assert.ok(states.includes(id + "done") || (["bedrock", "signin", "phone"].includes(id) && states.includes(id + "skip")), id);
   assert.equal(ts.kept, "n1");
   assert.ok(!saved.join().includes("SECRET") && !cloud.scripts.join().includes("SECRET") && !cloud.scripts.join().includes("tskey"));
-  assert.deepEqual(JSON.parse(saved.at(-1)), { name: "meinstack", region: "us-west-2", profile: "p", instance: "i-1", volume: "vol-1", bedrockRole: "arn:role", host: "meinstack.tail1.ts.net", expires: null });
+  assert.deepEqual(JSON.parse(saved.at(-1)), { name: "meinstack", region: "us-west-2", profile: "p", instance: "i-1", volume: "vol-1", bedrockRole: "arn:role", host: "meinstack.tail1.ts.net", expires: null, version: VERSION });
 });
 test("without a token the owner adds the machine, and each chosen agent is set up", async () => {
   const cloud = fakeCloud(), details = {}, cards = [], secrets = [];

@@ -26,6 +26,7 @@
 <tr><td><code>meinstack stop --now</code></td><td>Turns it off at once, even if work is running</td></tr>
 <tr><td><code>meinstack pair</code></td><td>Makes a new link and QR code for another device</td></tr>
 <tr><td><code>meinstack phone</code></td><td>Makes the phone page, or gives it a new password</td></tr>
+<tr><td><code>meinstack update</code></td><td>Brings the workstation's own scripts and the phone page up to date</td></tr>
 <tr><td><code>meinstack uninstall</code></td><td>Removes it from AWS</td></tr>
 </tbody></table>
 <p>Add <code>--profile &lt;name&gt;</code> to use a different AWS login. Run them on the computer you set it up from: that's where it remembers which machine is yours.</p>
@@ -51,6 +52,9 @@
 <p>The page works without Tailscale. Opening T3 from it still needs Tailscale on the phone. Lost your phone or the password? <code>meinstack phone</code> makes a new password and signs every device out.</p>
 <h3 id="updates">Updates</h3>
 <p>The workstation keeps T3, Claude Code, Codex, OpenCode, Docker and Tailscale current by itself. Updates that would interrupt work wait until nothing has run for ten minutes.</p>
+<p>MeinStack itself, meaning the idle guard, the updater and the phone page, changes only when you say so. <code>meinstack status</code> tells you when there's a new version and gives you the command that gets it. Then run:</p>
+<div class="cmd"><code>meinstack update</code><button type="button" data-copy>Copy</button></div>
+<p>The machine has to be on. If work is running it asks first, though it doesn't stop any of it. Your projects, your sign-ins and the phone page's password stay as they are, and if the new scripts don't work on your machine, the old ones go back. See <a href="https://github.com/seamoss/meinstack-installer/releases">what changed in each version</a>.</p>
 <h3 id="uninstall">Uninstall</h3>
 <div class="cmd"><code>meinstack uninstall</code><button type="button" data-copy>Copy</button></div>
 <p>It asks you to type the workstation's name, then removes everything it made in AWS. It keeps snapshots of your data disk, at a small monthly cost, and tells you their IDs. To delete those too:</p>
