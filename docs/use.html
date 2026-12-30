@@ -36,7 +36,7 @@
 <ul>
 <li>An agent working, or <strong>a chat waiting for your answer or approval</strong></li>
 <li>A scheduled task in T3 that's due within 15 minutes</li>
-<li>A build, a dev server or anything else left running, including Docker containers</li>
+<li>A build, a dev server or anything else left running, including Docker containers. Containers set to restart by themselves (<code>always</code> or <code>unless-stopped</code>), such as a project's database, don't count: they come back when the machine does</li>
 <li>Updates being installed</li>
 <li>Anything it can't check: if it isn't sure, it stays on</li>
 </ul>

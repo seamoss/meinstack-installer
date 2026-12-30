@@ -211,6 +211,9 @@ T3_RUNTIME = "/home/agent/.t3/runtime/"
 T3_BROWSER = "/home/agent/.t3/tools/chrome-headless-shell/"
 
 
+CONTAINER = re.compile(r"/docker-[0-9a-f]{64}\.scope(/|$)")
+
+
 def is_prompt(p):
     """A shell with no command: an open terminal, busy only if something runs in it."""
     return p.comm in SHELLS and all(x in ("-i", "-l", "-il", "--login") for x in p.args[1:])
@@ -233,6 +236,8 @@ def is_work(p, by_pid, cfg):
     """
     unit = p.cgroup.rsplit("/", 1)[-1]
     if unit in cfg["quiet_units"]:
+        return False
+    if cfg["docker"] and CONTAINER.search(p.cgroup):  # probe_docker says whether its container counts
         return False
     if not cfg["t3"]:
         return True
@@ -274,10 +279,18 @@ def probe_packages():
 
 
 def probe_docker(cfg):
+    """Containers set to restart by themselves, such as a project's database, come back when the machine does,
+    so they do not hold it. One that vanishes between the two commands makes the second fail: unknown, so busy."""
     uid = pwd.getpwnam(cfg["agent_user"]).pw_uid
-    ids = run("runuser", "-u", cfg["agent_user"], "--", "env",
-              "DOCKER_HOST=unix:///run/user/%d/docker.sock" % uid, "docker", "ps", "-q").split()
-    return (BUSY, "%d running" % len(ids)) if ids else (IDLE, "none")
+    docker = ("runuser", "-u", cfg["agent_user"], "--", "env", "DOCKER_HOST=unix:///run/user/%d/docker.sock" % uid, "docker")
+    ids = run(*docker, "ps", "-q").split()
+    if not ids:
+        return IDLE, "none"
+    policies = run(*docker, "inspect", "--type", "container", "--format", "{{.HostConfig.RestartPolicy.Name}}", *ids).splitlines()
+    if len(policies) != len(ids):
+        return UNKNOWN, "cannot read the containers' settings"
+    held = sum(p.strip() not in ("always", "unless-stopped") for p in policies)
+    return (BUSY, "%d running" % held) if held else (IDLE, "only ones that restart by themselves")
 
 
 V2 = "orchestration_v2_"
