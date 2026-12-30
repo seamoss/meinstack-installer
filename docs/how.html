@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How it runs: MeinStack</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How a MeinStack workstation runs day to day: Tailscale, T3 Code, the idle guard, backups and Bedrock models.">
+<meta property="og:title" content="How it runs: MeinStack">
+<meta property="og:description" content="How a MeinStack workstation runs day to day: Tailscale, T3 Code, the idle guard, backups and Bedrock models.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body><div class="all"><div class="w">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><h1><a href="./">MeinStack</a></h1><nav aria-label="Pages"><a href="./">Overview</a><a href="how.html" aria-current="true">How it runs</a><a href="setup.html">Set up</a><a href="use.html">Use it</a><a href="costs-and-keys.html">Costs and keys</a><a href="problems.html">Fix problems</a></nav></header>
+<main id="main">
+<p class="lead">What happens once it's set up: how you reach the workstation, what runs on it, and what it does by itself.</p>
+<div class="two"><div><div class="card"><b>Any browser</b><p>Phone or computer, no Tailscale needed</p></div><div class="wire down cy"><i></i><span>password</span></div><div class="card c"><b>Phone page</b><p>Optional. A small page in your AWS account that works while the machine is off.</p></div></div>
+<div><div class="card"><b>T3 app or browser</b><p>Your computer and other devices</p></div><div class="wire down cy"><i></i><span>private network</span></div><div class="card c"><b>Tailscale</b><p>The only way in to T3. The machine accepts no connections from the internet.</p></div></div></div>
+<div class="two tall"><div class="pair"><div class="wire down cy"><i></i><span>start, stop, keep on</span></div><div class="wire up vi"><i></i><span>status every minute</span></div></div><div><div class="wire down cy"><i></i><span>chats and code</span></div></div></div>
+<div class="aws"><div class="tag"><span>Your AWS account</span></div>
+<div class="ec"><div class="eh"><b>EC2 workstation</b><span>Ubuntu, the size you picked</span></div>
+<div class="in"><svg viewBox="0 0 300 280" role="img" aria-label="T3 Code surrounded by its agents and tools"><polygon class="cell" points="100.7,0.5 147.5,27.5 147.5,81.5 100.7,108.5 54.0,81.5 54.0,27.5"/><text x="100.7" y="59.0">Claude</text><polygon class="cell" points="199.3,0.5 246.0,27.5 246.0,81.5 199.3,108.5 152.5,81.5 152.5,27.5"/><text x="199.3" y="59.0">Codex</text><polygon class="cell" points="51.5,86.0 98.2,113.0 98.2,167.0 51.5,194.0 4.7,167.0 4.7,113.0"/><text x="51.5" y="144.5">OpenCode</text><polygon class="cell" points="248.5,86.0 295.3,113.0 295.3,167.0 248.5,194.0 201.8,167.0 201.8,113.0"/><text x="248.5" y="144.5">Mistral</text><polygon class="tool" points="100.7,171.5 147.5,198.5 147.5,252.5 100.7,279.5 54.0,252.5 54.0,198.5"/><text x="100.7" y="230.0">Docker</text><polygon class="tool" points="199.3,171.5 246.0,198.5 246.0,252.5 199.3,279.5 152.5,252.5 152.5,198.5"/><text x="199.3" y="230.0">Browser</text><polygon class="halo" points="150.0,86.0 196.8,113.0 196.8,167.0 150.0,194.0 103.2,167.0 103.2,113.0"/><polygon class="core" points="150.0,93.0 190.7,116.5 190.7,163.5 150.0,187.0 109.3,163.5 109.3,116.5"/><text class="ct" x="150" y="145.5">T3 Code</text></svg>
+<ul><li><b>Idle guard</b><p>Checks every minute. Turns the machine off after an idle hour, or the time you picked. If it can't tell, it stays on.</p></li><li><b>Updater</b><p>Looks for new versions every four hours. Anything that would interrupt work waits for ten quiet minutes.</p></li><li class="a"><b>Agents</b><p>Run as an ordinary user, without sudo. When one asks you something, the machine waits for your answer.</p></li></ul></div>
+<div class="disk"><div class="card"><b>Data disk</b><p>Projects, T3 history and sign-ins. Kept while off, and backed up daily.</p></div><div class="card"><b>System disk, 40 GB</b><p>Ubuntu and tools. Not backed up.</p></div></div></div>
+<div class="wire down cy"><i></i><span>OpenCode calls its models</span></div>
+<div class="route" style="margin-top:0"><h2>OpenCode and Bedrock</h2><p>Optional. Claude Code, Codex and Mistral Vibe use their own plans or keys. OpenCode can use models in your own AWS account, billed per use.</p>
+<div class="chain"><div class="card"><b>OpenCode</b><p>Run by T3. Pick a model there.</p></div><div class="ar"></div><div class="card c"><b>Bedrock-only key</b><p>Lasts an hour, renewed every 20 minutes. It can call models and nothing else in AWS.</p></div><div class="ar"></div><div class="card"><b>Amazon Bedrock</b><p>Which models answer depends on your region and what your AWS account may use.</p></div></div></div></div>
+<div class="two"><div class="wire down vi"><i></i><span>daily</span></div><div class="wire down cy"><i></i><span>code and pull requests</span></div></div>
+<div class="two"><div class="card"><b>Snapshots</b><p>Copies of the data disk, kept for 7 days</p></div><div class="card"><b>GitHub</b><p>Optional. Only what your sign-in or token can reach.</p></div></div>
+<div class="key"><span class="cy">You control</span><span class="vi">Runs by itself</span><span style="--k:var(--amber)">Needs you</span></div>
+</main>
+<footer class="foot"><a href="https://github.com/seamoss/meinstack-installer">Source on GitHub</a><a href="setup.html">Next: Set up</a></footer>
+</div></div>
+<script src="site.js"></script>
+</body>
+</html>
