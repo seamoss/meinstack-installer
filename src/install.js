@@ -6,10 +6,12 @@ import * as config from "./config.js";
 import { explain } from "./aws.js";
 import { askAll } from "./ask.js";
 import { phone } from "./phone.js";
+import { VERSION } from "./update.js";
 
 const HOST = new URL("../host/", import.meta.url);
 const read = (f) => readFileSync(new URL(f, HOST), "utf8");
-const LIB = "/usr/local/lib/meinstack";
+export const hostScript = read;
+export const LIB = "/usr/local/lib/meinstack";
 const FILES = ["agent_guard.py", "workstation_update.py", "take_secret.py", "agent_keys.py", "ask.py", "role_creds.py", "opencode_config.py", "agent-notes.md", "ws-lease"];
 
 export const STEPS = [
@@ -29,8 +31,10 @@ const quote = (v) => `'${String(v).replaceAll("'", `'\\''`)}'`;
 const withVars = (vars, script) => Object.entries(vars).map(([k, v]) => `export ${k}=${quote(v)}\n`).join("") + script;
 
 export function filesScript() {
-  return `set -euo pipefail\ninstall -d ${LIB}\n` + FILES.map((f) =>
-    `base64 -d > ${LIB}/${f} <<'B64'\n${Buffer.from(read(f)).toString("base64").replace(/(.{76})/g, "$1\n")}\nB64\nchmod 644 ${LIB}/${f}\n`).join("");
+  // All of them are written first and then moved into place, so a timer never reads half a file.
+  return `set -euo pipefail\ninstall -d ${LIB}\nrm -rf ${LIB}/.new\ninstall -d ${LIB}/.new\n` + FILES.map((f) =>
+    `base64 -d > ${LIB}/.new/${f} <<'B64'\n${Buffer.from(read(f)).toString("base64").replace(/(.{76})/g, "$1\n")}\nB64\nchmod 644 ${LIB}/.new/${f}\n`).join("") +
+    `mv -f ${LIB}/.new/* ${LIB}/\nrmdir ${LIB}/.new\n`;
 }
 
 const PAIR = (host) => `set -euo pipefail
@@ -109,7 +113,10 @@ export async function install({ cloud, tailscale, choices, on, cards = [], actio
       const out = await cloud.run(box.instance, "start T3", withVars({ ...vars, HAS_KEYS: any ? 1 : 0 }, read("start-t3.sh")), 420);
       return out.split("\n").filter((l) => /^(Claude|Codex|Mistral|OpenRouter|GitHub):/.test(l)).join(". ") || undefined;
     });
-    await step("guard", () => cloud.run(box.instance, "idle guard", read("install-guard.sh"), 180).then(() => undefined));
+    await step("guard", () => cloud.run(box.instance, "idle guard", read("install-guard.sh"), 180).then(async () => {
+      box.version = VERSION; // so `meinstack update` knows what is on the machine
+      await remember(box);
+    }));
     if (bedrock) await step("bedrock", async () => {
       const out = await cloud.run(box.instance, "Bedrock", withVars({ REGION: choices.region, BEDROCK_ROLE: box.bedrockRole }, read("bedrock.sh")), 420);
       return /^Bedrock: (.*)$/m.exec(out)?.[1];

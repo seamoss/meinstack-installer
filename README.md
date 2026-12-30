@@ -41,7 +41,10 @@ Install the commands once with `npm install -g github:seamoss/meinstack-installe
 | `meinstack stop` | Turn it off once nothing is running (`--now` for at once) |
 | `meinstack pair` | A new link for another device |
 | `meinstack phone` | Make the phone page, or give it a new password |
+| `meinstack update` | Bring the workstation's own scripts and the phone page up to date |
 | `meinstack uninstall` | Remove it all from AWS. Keeps a last snapshot of your disk unless you add `--delete-data` |
+
+`meinstack status` says when a [new version](https://github.com/seamoss/meinstack-installer/releases) is out and how to get it. To know that, it asks GitHub for the latest release and sends nothing about you or your machine. Nothing updates MeinStack by itself.
 
 ## Turn it on from your phone
 
@@ -82,6 +85,12 @@ npm install && npm test
 - Never log or print a key, and never put one in a script sent to the machine: Run Command keeps a history.
 - Every setup step must be safe to repeat.
 - Pin downloads by checksum. `workstation_update.py` keeps the agents, T3, Docker and Tailscale current afterwards.
+
+### Releases
+
+Merging to `main` tells nobody. To release, raise `version` in `package.json` (and the lock file), merge, then run `gh release create v0.2.0 --notes "..."` with that number. The first line of the notes is what `meinstack status` shows, so make it one plain sentence.
+
+`meinstack update` replaces the files in `/usr/local/lib/meinstack`, runs `install-guard.sh` again and updates the phone page's stack. It does not run `install-tools.sh`, `start-t3.sh` or `bedrock.sh` again, and it never changes the machine's own stack, because those can interrupt work or replace the machine. If a release needs one of them, say so in its notes.
 
 ## Licence
 

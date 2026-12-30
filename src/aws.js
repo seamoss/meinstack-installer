@@ -22,6 +22,7 @@ export const SIZES = [ // CPUs, GB of memory, and dollars an hour in Oregon for 
 ];
 const QUOTA = "L-1216C47A"; // CPUs of ordinary machines running at once
 const UBUNTU = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id";
+export const KEEP = Symbol("keep"); // for deployStack: leave this value as it is
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function profiles() {
@@ -152,8 +153,13 @@ export class Cloud {
     let old = await this.stack(name);
     for (; /IN_PROGRESS$/.test(old?.status); old = await this.stack(name)) await sleep(4000); // from a run that was cut off
     const ask = { StackName: name, TemplateBody: JSON.stringify(body), Capabilities: ["CAPABILITY_IAM"], Tags: [{ Key: "CreatedBy", Value: "meinstack" }],
-      Parameters: Object.entries(params).map(([k, v]) => ({ ParameterKey: k, ParameterValue: String(v) })) };
-    await this.cf.send(old ? new CF.UpdateStackCommand(ask) : new CF.CreateStackCommand({ ...ask, OnFailure: "DELETE", TimeoutInMinutes: 15 }));
+      Parameters: Object.entries(params).map(([k, v]) => (v === KEEP ? { ParameterKey: k, UsePreviousValue: true } : { ParameterKey: k, ParameterValue: String(v) })) };
+    try {
+      await this.cf.send(old ? new CF.UpdateStackCommand(ask) : new CF.CreateStackCommand({ ...ask, OnFailure: "DELETE", TimeoutInMinutes: 15 }));
+    } catch (e) {
+      if (old && /No updates are to be performed/.test(e.message)) return old.out;
+      throw e;
+    }
     return (await this.waitStack(name, old ? "UPDATE_COMPLETE" : "CREATE_COMPLETE")).out;
   }
   /** AWS's own name for one part of a stack. */

@@ -50,7 +50,8 @@ OnUnitInactiveSec=2min
 WantedBy=timers.target
 U
 systemctl daemon-reload
-systemctl enable --now agent-guard.timer workstation-update.timer
+systemctl enable agent-guard.timer workstation-update.timer
+systemctl restart agent-guard.timer workstation-update.timer # not just start: an update may have changed them
 systemctl start agent-guard.service
 # A check that breaks keeps the machine on, and costs money, so say so now.
 python3 -I - <<'P'
