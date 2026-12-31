@@ -73,14 +73,14 @@ function draw(d){state=d;$("door").hidden=true;$("room").hidden=false;$("name").
   $("on").hidden=!on;$("open").href="https://"+d.host;if(!on)$("ask").hidden=true;
   $("unkeep").hidden=!d.keep_until;$("keeps").textContent=d.keep_until?"Staying on until "+new Date(d.keep_until*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"Keep it on for";
   $("idle").disabled=d.stopping_when_idle;$("idle").textContent=d.stopping_when_idle?"Will turn off once nothing is running":"Turn off once nothing is running";
-  $("line").textContent=starting?"This takes a minute or two.":s==="stopping"?"Your files are kept.":s==="stopped"?"It's off. Your files are kept.":!on?"AWS says it is "+s+".":!d.doing?"On for "+time(d.on_for)+". It hasn't said what it's doing.":busy?busy[0].toUpperCase()+busy.slice(1)+".":
+  $("line").textContent=starting||s==="stopping"?"This takes a minute or two.":s==="stopped"?"It's off.":!on?"AWS says it is "+s+".":!d.doing?"On for "+time(d.on_for)+". It hasn't said what it's doing.":busy?busy[0].toUpperCase()+busy.slice(1)+".":
     "Nothing is running."+(d.keep_until?"":d.doing.off_in!=null?" Turns itself off in about "+time(d.doing.off_in)+".":" It won't turn itself off.")}
 const door=(why)=>{turn++;$("room").hidden=true;$("door").hidden=false;$("say").textContent=why||""};
 async function watch(){const me=++turn;for(;;){let d;try{d=await call("status")}catch(e){if(me!==turn)return;if(e instanceof Out)return door(state?e.message:"");$("say").textContent=e.message}
     if(me!==turn)return;if(d){if($("say").dataset.keep!=="1")$("say").textContent="";draw(d)}
     await wait(!d||$("hex").className==="moving"?4000:12000);while(document.hidden)await wait(500);if(me!==turn)return}}
 async function press(b,name,body={}){$("say").textContent="";$("say").dataset.keep="";if(b)b.disabled=true;try{await call(name,body);watch();return true}
-  catch(e){if(e instanceof Out)door(e.message);else if(e.confirm){const w=e.doing&&work(e);$("askh").textContent=!e.doing?"Can't check what's running":w?"Work is still running":"Turn it off?";$("askp").textContent=!e.doing?"Anything running now would stop. Your files are kept.":w?"This would stop: "+w+". Your files are kept.":"Nothing was running a moment ago. Your files are kept.";$("ask").hidden=false;$("no").focus()}
+  catch(e){if(e instanceof Out)door(e.message);else if(e.confirm){const w=e.doing&&work(e);$("askh").textContent=!e.doing?"Can't check what's running":w?"Work is still running":"Turn it off?";$("askp").textContent=!e.doing?"Anything running now would stop.":w?"This would stop: "+w+".":"Nothing was running a moment ago.";$("ask").hidden=false;$("no").focus()}
     else{$("say").dataset.keep="1";$("say").textContent=e.message}}finally{if(b)b.disabled=false}}
 $("off").onclick=e=>press(e.target,"stop");$("no").onclick=()=>{$("ask").hidden=true};$("yes").onclick=e=>{press(e.target,"stop",{force:true}).then(()=>{$("ask").hidden=true})};
 $("idle").onclick=e=>press(e.target,"stop-when-idle");$("unkeep").onclick=e=>press(e.target,"keep",{hours:0});document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>press(b,"keep",{hours:+b.dataset.h}));
